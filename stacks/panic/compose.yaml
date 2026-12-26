@@ -1,0 +1,205 @@
+# Built in https://github.com/ManuelLerchner/team-panic-at-the-console. The
+# credentials are public demo values: do not store real data here.
+name: panic-at-the-console
+
+x-app: &app
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-spring-env: &spring-env
+  JAVA_TOOL_OPTIONS: -Xmx128m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k # the Pi has 4 GB for everything
+  SPRING_DATASOURCE_USERNAME: devops
+  SPRING_DATASOURCE_PASSWORD: panic-public-postgres-password
+  NATS_URL: nats://nats:4222
+  AUTH_JWT_SECRET: panic-public-jwt-secret-change-before-public-use-0123456789abcdef
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 5m # Spring starts slowly on the Pi
+
+services:
+  edge:
+    <<: *app
+    image: nginx:1.27-alpine
+    ports: ["127.0.0.1:18080:8080"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      gateway: {condition: service_healthy}
+
+  frontend:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/frontend:latest
+
+  gateway:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/gateway:latest
+    environment:
+      <<: *spring-env
+      GATEWAY_INCIDENT_SERVICE_URL: http://incident-service:8081
+      GATEWAY_EVENT_SERVICE_URL: http://event-service:8082
+      GATEWAY_USER_SERVICE_URL: http://user-service:8084
+      GATEWAY_NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      GATEWAY_WEBHOOK_SERVICE_URL: http://webhook-service:8086
+    healthcheck:
+      <<: *healthcheck
+      test: wget -q --spider http://127.0.0.1:8080/api/v1/health
+    depends_on:
+      incident-service: {condition: service_healthy}
+      event-service: {condition: service_healthy}
+      user-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+
+  incident-service:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/incident-service:latest
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/incidents
+    healthcheck:
+      <<: *healthcheck
+      test: wget -q --spider http://127.0.0.1:8081/health
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+      nats: {condition: service_started}
+
+  event-service:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/event-service:latest
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/events
+    healthcheck:
+      <<: *healthcheck
+      test: wget -q --spider http://127.0.0.1:8082/health
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+      nats: {condition: service_started}
+
+  user-service:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/user-service:latest
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/users
+    healthcheck:
+      <<: *healthcheck
+      test: wget -q --spider http://127.0.0.1:8084/health
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+      nats: {condition: service_started}
+
+  notification-service:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/notification-service:latest
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notifications
+    healthcheck:
+      <<: *healthcheck
+      test: wget -q --spider http://127.0.0.1:8085/health
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+      nats: {condition: service_started}
+
+  webhook-service:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/webhook-service:latest
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/webhooks
+      WEBHOOK_REQUIRE_SIGNATURE: "true"
+    healthcheck:
+      <<: *healthcheck
+      test: wget -q --spider http://127.0.0.1:8086/health
+    depends_on:
+      postgres-init: {condition: service_completed_successfully}
+      nats: {condition: service_started}
+
+  genai-service:
+    <<: *app
+    image: ghcr.io/manuellerchner/team-panic-at-the-console/genai-service:latest
+    environment:
+      NATS_URL: nats://nats:4222
+      LLM_PROVIDER: ollama
+      LLM_FALLBACK_ENABLED: "false"
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: &model qwen2.5:0.5b
+      INCIDENT_SERVICE_URL: http://incident-service:8081
+    healthcheck:
+      <<: *healthcheck
+      test: python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8087/health', timeout=2)"
+    depends_on:
+      nats: {condition: service_started}
+      incident-service: {condition: service_healthy}
+
+  swagger-ui:
+    <<: *app
+    image: swaggerapi/swagger-ui:v5.32.6
+    environment:
+      SWAGGER_JSON: /openapi.yaml
+      BASE_URL: /swagger
+    volumes:
+      - ./openapi.yaml:/openapi.yaml:ro
+
+  postgres:
+    <<: *app
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: devops
+      POSTGRES_PASSWORD: panic-public-postgres-password
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U devops -d postgres
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Creates the databases that don't exist yet, then exits.
+  postgres-init:
+    image: postgres:16-alpine
+    restart: on-failure
+    entrypoint: [/bin/bash, /init-dbs.sh]
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: panic-public-postgres-password
+      POSTGRES_USER: devops
+      POSTGRES_DB: postgres
+    volumes:
+      - ./init-dbs.sh:/init-dbs.sh:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  nats:
+    <<: *app
+    image: nats:2.10-alpine
+    command: [--jetstream, --http_port, "8222"]
+
+  ollama:
+    <<: *app
+    image: ollama/ollama:0.9.0
+    volumes:
+      - ollama_data:/root/.ollama
+
+  # Downloads the model on the first start, then exits.
+  ollama-init:
+    image: ollama/ollama:0.9.0
+    restart: on-failure
+    entrypoint: [/bin/sh, -c, 'until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull "$$MODEL"']
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      MODEL: *model
+    volumes:
+      - ollama_data:/root/.ollama
+    depends_on: [ollama]
+
+volumes:
+  postgres_data:
+  ollama_data:

@@ -5,13 +5,14 @@ Runs all apps under `manuellerchner.de` on a Raspberry Pi with Docker Compose. S
 - Pushing to `main` deploys: the Pi runs `update.sh` every 5 minutes.
 - Images are built in the app repos, never on the Pi. All call `.github/workflows/build-image.yml`, so a change there affects every app.
 - `secrets/*.env` must be encrypted with SOPS. Never commit plaintext; the repo is public.
-- A new app needs entries in `compose.yaml`, `Caddyfile` and `monitoring/config.alloy`.
+- `stacks/*` are independent Compose projects, all started by `update.sh`.
+- A new app needs entries in `stacks/apps/compose.yaml`, `Caddyfile` and `stacks/monitoring/config.alloy`.
 - `pi-controller` opens a real door. Do not trigger its relay when testing.
 
 Validate:
 
 ```bash
-touch /tmp/grafana.env && SECRETS_DIR=/tmp docker compose config --quiet
+touch /tmp/grafana.env && for s in stacks/*/; do SECRETS_DIR=/tmp docker compose --project-directory "$s" config --quiet; done
 shellcheck update.sh
 actionlint
 ```

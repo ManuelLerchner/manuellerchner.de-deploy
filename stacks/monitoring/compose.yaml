@@ -1,3 +1,5 @@
+name: monitoring
+
 x-app: &app
   restart: unless-stopped
   logging:
@@ -11,6 +13,7 @@ services:
     image: grafana/alloy:v1.23.0
     command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     hostname: raspberrypi
+    networks: [default, apps]
     extra_hosts: ["host.docker.internal:host-gateway"] # backend uses the host network
     mem_limit: 384m
     volumes:
@@ -65,3 +68,8 @@ volumes:
   loki_data:
   prometheus_data:
   grafana_data:
+
+networks:
+  apps: # to probe the apps
+    name: apps_default
+    external: true

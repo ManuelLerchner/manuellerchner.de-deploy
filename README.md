@@ -11,8 +11,10 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 | File | Purpose |
 |------|---------|
-| `compose.yaml` | All apps and their local ports |
-| `monitoring/` | Grafana, Loki, Prometheus, Alloy: logs, dashboard, alerts |
+| `stacks/` | One folder per Compose project; `update.sh` starts all of them |
+| `stacks/apps/` | All single-container apps and their local ports |
+| `stacks/monitoring/` | Grafana, Loki, Prometheus, Alloy: logs, dashboard, alerts |
+| `stacks/panic/` | PanicAtTheConsole |
 | `Caddyfile` | Domain → port |
 | `secrets/*.env` | Env files, encrypted with SOPS |
 | `update.sh`, `systemd/` | Applies all of the above on the Pi |
@@ -20,9 +22,9 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 ## Common tasks
 
-**Add an app:** add a `Dockerfile` and a `publish-image.yml` to its repo (copy from any other app), then a service in `compose.yaml`, a domain in `Caddyfile`, and a probe in `monitoring/config.alloy`. New GHCR packages start private: set them to public once.
+**Add an app:** add a `Dockerfile` and a `publish-image.yml` to its repo (copy from any other app), then a service in `stacks/apps/compose.yaml`, a domain in `Caddyfile`, and a probe in `stacks/monitoring/config.alloy`. An app with several containers gets its own folder in `stacks/` instead. New GHCR packages start private: set them to public once.
 
-**Roll back an app:** replace `latest` in `compose.yaml` with an older tag such as `sha-1a2b3c4`, and push.
+**Roll back an app:** replace `latest` in the app's `compose.yaml` with an older tag such as `sha-1a2b3c4`, and push.
 
 **Change a secret:** `sops edit secrets/backend.env`, commit, push.
 
@@ -37,7 +39,7 @@ Needs Docker with the Compose plugin, Caddy, and [SOPS](https://github.com/getso
 Copy the age private key to `~/.config/sops/age/keys.txt` (mode 600), then:
 
 ```bash
-sudo install -d -o pi -g pi /srv/deploy /srv/panic /srv/data /srv/data/restaurantapp
+sudo install -d -o pi -g pi /srv/deploy /srv/data /srv/data/restaurantapp
 sudo install -d -o pi -g pi -m 700 /srv/secrets
 git clone https://github.com/ManuelLerchner/manuellerchner.de-deploy.git /srv/deploy
 
@@ -49,7 +51,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now deploy-update.timer
 ```
 
-The memory limits in `monitoring/` only work with `cgroup_enable=memory cgroup_memory=1` in `/boot/firmware/cmdline.txt`.
+The memory limits in `stacks/monitoring/` only work with `cgroup_enable=memory cgroup_memory=1` in `/boot/firmware/cmdline.txt`.
 
 ### Moving from PM2
 
@@ -60,12 +62,9 @@ sudo systemctl disable --now pm2-pi dyndns     # frees the ports and closes the 
 sudo install -d -o pi -g pi /srv/data /srv/data/restaurantapp
 cp /srv/apps/RestaurantApp/src/main/resources/restaurantDatabase.h2.mv.db /srv/data/restaurantapp/
 sudo rm -rf /srv/deploy                        # the setup clones it again
-
-# No longer part of the Panic stack on the Pi
-docker rm -f panic-at-the-console-grafana-1 panic-at-the-console-prometheus-1
 ```
 
-To go back: stop the timer, `docker compose down`, `git checkout 7297e9b`, `sudo caddy reload --config /srv/deploy/Caddyfile`, `sudo systemctl enable --now pm2-pi dyndns`.
+To go back: stop the timer, `docker compose down` in each folder of `stacks/`, `git checkout 7297e9b`, `sudo caddy reload --config /srv/deploy/Caddyfile`, `sudo systemctl enable --now pm2-pi dyndns`.
 
 Once everything works, remove PM2 and the old checkouts:
 
@@ -78,7 +77,7 @@ rm -rf ~/.pm2 /srv/apps    # includes the old env files and the old RestaurantAp
 
 ## Security
 
-This repo is public. `secrets/` is only as safe as the age private key, and old versions stay in the git history: if the key leaks, change every secret. The demo credentials in PanicAtTheConsole's `pi.env` are deliberately public.
+This repo is public. `secrets/` is only as safe as the age private key, and old versions stay in the git history: if the key leaks, change every secret. The credentials in `stacks/panic/` are deliberately public demo values.
 
 `pi-controller` operates a door relay. It writes to the host's GPIO files, and anything pushed to its `main` branch runs on the Pi within minutes.
 

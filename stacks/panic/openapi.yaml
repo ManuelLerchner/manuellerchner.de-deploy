@@ -1,0 +1,2053 @@
+openapi: 3.1.0
+
+info:
+  title: DevOps Incident Platform API
+  version: 0.0.1
+  description: REST API for the DevOps incident management platform.
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+
+tags:
+  - name: health
+    description: Service health and readiness.
+  - name: incidents
+    description: Incident lifecycle management (incident-service).
+  - name: genai
+    description: AI-assisted incident analysis (on-demand regeneration triggers).
+  - name: auth
+    description: |
+      Registration, login, and logout (user-service). On login, user-service sets an httpOnly `session`
+      cookie (JWT, `SameSite=Strict`) per ADR 0007. User routes use `security: []` in the spec so generated
+      Python clients accept `Client` + cookies instead of mandatory Bearer tokens (see ADR 0007).
+  - name: users
+    description: |
+      User profiles and directory (user-service). Runtime auth uses the `session` cookie or gateway-injected
+      `X-User-Id` / `X-User-Role`; OpenAPI marks operations `security: []` for codegen only.
+  - name: notifications
+    description: In-app notifications for incident events (notification-service).
+  - name: webhooks
+    description: |
+      Machine-facing webhook ingest (webhook-service). Served at `/webhooks` on the host root by the
+      ingress / compose edge — NOT under `/api/v1` (see the path-level `servers` override). Senders
+      authenticate per source with an HMAC signature over the raw body instead of a session.
+  - name: external-events
+    description: Audit trail of received external events (webhook-service, proxied by the gateway).
+  - name: webhook-sources
+    description: |
+      Self-service management of webhook sources and their HMAC secrets (webhook-service, proxied by
+      the gateway). Creating a source generates its secret server-side; the secret is returned once in
+      the create/rotate response and kept only for signature verification. Deliveries for a registered
+      source must be signed. Env-configured secrets (`WEBHOOK_SECRETS_<SOURCE>`) remain a
+      deployment-level fallback for slugs that are not registered.
+
+servers:
+  - url: http://localhost:4010
+    description: Local mock server (pixi run mock-api)
+  - url: http://localhost:8080/api/v1
+    description: Local gateway and Swagger UI (pixi run compose-up, same paths as Helm)
+  - url: /api/v1
+    description: API gateway (relative, in-cluster)
+
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Health check
+      tags: [health]
+      security: []
+      responses:
+        "200":
+          description: Gateway health status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        "503":
+          description: Service unavailable
+        "400":
+          description: Bad request
+
+  /incidents:
+    get:
+      operationId: listIncidents
+      summary: List incidents with optional filtering
+      tags: [incidents]
+      security: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by incident status
+          schema:
+            $ref: "#/components/schemas/IncidentStatus"
+        - name: severity
+          in: query
+          required: false
+          description: Filter by incident severity
+          schema:
+            $ref: "#/components/schemas/Severity"
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/SizeParam"
+      responses:
+        "200":
+          description: List of incidents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentListResponse"
+        "401":
+          description: Not authenticated
+    post:
+      operationId: createIncident
+      summary: Create a new incident manually
+      tags: [incidents]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIncidentRequest"
+      responses:
+        "201":
+          description: Incident created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+
+  /incidents/{incidentId}:
+    get:
+      operationId: getIncident
+      summary: Fetch a single incident
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "404":
+          description: Incident not found
+    delete:
+      operationId: deleteIncident
+      summary: Permanently delete an incident
+      description: |
+        Deletes the incident and its comments. Timeline events stored by
+        event-service remain in the append-only log; a final incident.deleted
+        entry records the deletion itself.
+      tags: [incidents]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      responses:
+        "204":
+          description: Incident deleted; its timeline events remain in the event log
+        "401":
+          description: Not authenticated
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/description:
+    patch:
+      operationId: updateIncidentDescription
+      summary: Edit the incident description
+      description: Set or clear the human-written incident description.
+      tags: [incidents]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDescriptionRequest"
+      responses:
+        "200":
+          description: Description updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/status:
+    patch:
+      operationId: updateIncidentStatus
+      summary: Transition incident status
+      description: |
+        Any transition between distinct statuses is allowed (including reopening
+        a resolved incident, which clears resolvedAt).
+        Requires RESPONDER or COMMANDER role.
+      tags: [incidents]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStatusRequest"
+      responses:
+        "200":
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          description: Invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Insufficient permissions
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/severity:
+    patch:
+      operationId: escalateIncidentSeverity
+      summary: Manually set incident severity
+      description: Sets the severity to any level (raise or lower). Requires COMMANDER role.
+      tags: [incidents]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EscalateSeverityRequest"
+      responses:
+        "200":
+          description: Severity updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          description: Invalid severity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Insufficient permissions
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/assign:
+    patch:
+      operationId: assignIncident
+      summary: Assign or unassign responders to an incident
+      description: Requires COMMANDER or RESPONDER role (can assign themselves).
+      tags: [incidents]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignIncidentRequest"
+      responses:
+        "200":
+          description: Assignment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Insufficient permissions
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/events:
+    get:
+      operationId: listIncidentEvents
+      summary: List Events from the Event Log for one incident, in chronological order
+      tags: [incidents]
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IncidentEvent"
+        "404":
+          description: Incident not found
+
+  /incidents/{incidentId}/comments:
+    get:
+      operationId: listComments
+      summary: List comments on an incident
+      tags: [incidents]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/SizeParam"
+      responses:
+        "200":
+          description: List of comments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentListResponse"
+        "401":
+          description: Not authenticated
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+    post:
+      operationId: addComment
+      summary: Add a comment to an incident (immutable)
+      description: >-
+        The comment's authorId is taken from the gateway-injected `X-User-Id`
+        header (the validated session identity), never from the request body.
+      tags: [incidents]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+      responses:
+        "201":
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/genai/summary:
+    post:
+      operationId: regenerateSummary
+      summary: Trigger summary regeneration for an incident
+      tags: [genai]
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      responses:
+        "202":
+          $ref: "#/components/responses/RegenAccepted"
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/genai/severity:
+    post:
+      operationId: regenerateSeverity
+      summary: Trigger severity suggestion regeneration for an incident
+      tags: [genai]
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      responses:
+        "202":
+          $ref: "#/components/responses/RegenAccepted"
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/genai/solutions:
+    post:
+      operationId: regenerateSolutions
+      summary: Trigger solution suggestions regeneration for an incident
+      tags: [genai]
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      responses:
+        "202":
+          $ref: "#/components/responses/RegenAccepted"
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+
+  /incidents/{incidentId}/genai/postmortem:
+    post:
+      operationId: regeneratePostmortem
+      summary: Trigger postmortem regeneration for a resolved incident
+      tags: [genai]
+      parameters:
+        - $ref: "#/components/parameters/IncidentIdParam"
+      responses:
+        "202":
+          $ref: "#/components/responses/RegenAccepted"
+        "404":
+          $ref: "#/components/responses/IncidentNotFound"
+        "409":
+          $ref: "#/components/responses/IncidentNotResolved"
+
+  /auth/register:
+    post:
+      operationId: registerUser
+      summary: Create a new user account
+      description: |
+        Public self-registration. New accounts receive the `MEMBER` role.
+        Passwords are stored hashed server-side; the cleartext password is never returned.
+        Instances configured with an invitation code (`AUTH_INVITE_CODE`) reject
+        registrations whose `inviteCode` does not match with 403.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request (validation failed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Invalid invitation code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: loginUser
+      summary: Authenticate and start a session
+      description: |
+        On success, user-service sets an httpOnly `session` cookie containing a signed JWT
+        (`SameSite=Strict`). The gateway validates this cookie and injects `X-User-Id` /
+        `X-User-Role` on downstream requests. Do not send credentials on subsequent API calls.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+          headers:
+            Set-Cookie:
+              description: httpOnly session JWT (`session` cookie)
+              schema:
+                type: string
+                example: session=eyJhbG...; Path=/; HttpOnly; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logoutUser
+      summary: End the current session
+      description: |
+        Clears the `session` cookie via `Set-Cookie`. Always returns 204, even when no cookie
+        was sent (idempotent logout).
+      tags: [auth]
+      security: []
+      responses:
+        "204":
+          description: Logged out (or already logged out)
+          headers:
+            Set-Cookie:
+              description: Clears the session cookie
+              schema:
+                type: string
+                example: session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0
+
+  /users/me:
+    get:
+      operationId: getCurrentUser
+      summary: Get the authenticated user profile
+      description: |
+        Requires a valid `session` cookie (browser) or prior login via `POST /auth/login` on the same HTTP client.
+        Python callers should use `Client` and pass cookies (e.g. `client.with_cookies({"session": "<jwt>"})`), not
+        `AuthenticatedClient` / `Authorization: Bearer`.
+      tags: [users]
+      security: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateCurrentUser
+      summary: Update the authenticated user profile
+      description: |
+        Partial update of the caller's own profile. Requires a valid `session` cookie (see
+        `GET /users/me`). Changing `email` additionally requires `currentPassword`; changing
+        only `displayName` does not. The session cookie stays valid after the update.
+      tags: [users]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request (validation failed, or email change without currentPassword)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated, or currentPassword is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Email already registered to another account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me/password:
+    post:
+      operationId: changePassword
+      summary: Change the authenticated user's password
+      description: |
+        Requires a valid `session` cookie (see `GET /users/me`) and the current password.
+        Existing sessions are not revoked (ADR 0007: stateless session JWTs expire via TTL).
+      tags: [users]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: Password changed
+        "400":
+          description: Invalid request (validation failed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated, or currentPassword is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users:
+    get:
+      operationId: listUsers
+      summary: List users (directory)
+      description: |
+        Returns all users for assignment pickers and mention lists. Requires a valid `session` cookie (see
+        `GET /users/me`). Python callers use `Client` + cookies, not Bearer auth.
+      tags: [users]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/UserListLimitParam"
+        - $ref: "#/components/parameters/UserListOffsetParam"
+      responses:
+        "200":
+          description: User directory page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      summary: List notifications for the calling user, newest first
+      description: >
+        Scoped to the calling user (personal notifications plus broadcasts),
+        identified by the gateway-injected X-User-Id header.
+      tags: [notifications]
+      security: []
+      parameters:
+        - name: unreadOnly
+          in: query
+          required: false
+          description: Return only unread notifications.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/SizeParam"
+      responses:
+        "200":
+          description: Page of notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+
+  /notifications/{notificationId}/read:
+    post:
+      operationId: markNotificationRead
+      summary: Mark a single notification as read
+      tags: [notifications]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationIdParam"
+      responses:
+        "204":
+          description: Notification marked as read
+        "404":
+          description: Notification not found or not visible to the caller
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      summary: Mark all notifications visible to the calling user as read
+      description: >
+        Scoped to the calling user (personal notifications plus broadcasts),
+        identified by the gateway-injected X-User-Id header.
+      tags: [notifications]
+      security: []
+      responses:
+        "204":
+          description: Notifications marked as read
+
+  /webhooks/{source}:
+    post:
+      operationId: receiveWebhook
+      summary: Ingest a webhook from an external system
+      description: >-
+        Persists the payload verbatim as an External Event (ADR 0008) and publishes
+        `external.event.received` to NATS for incident-service to evaluate. Sources with a configured
+        secret must sign the raw request body (`X-Hub-Signature-256`, GitHub convention);
+        with `WEBHOOK_REQUIRE_SIGNATURE=true` sources without a secret are rejected.
+        Redeliveries carrying an already-seen delivery id are acknowledged with the
+        original event id (`duplicate: true`) and not re-published.
+      tags: [webhooks]
+      security: []
+      servers:
+        - url: /
+          description: Host root via ingress / compose edge (not /api/v1)
+        - url: http://localhost:8086
+          description: webhook-service directly (local compose)
+      parameters:
+        - $ref: "#/components/parameters/WebhookSourceParam"
+        - name: X-Hub-Signature-256
+          in: header
+          required: false
+          description: >-
+            `sha256=<hex HMAC-SHA256 of the raw body>`, keyed with the secret configured
+            for the source. Required when the source has a secret.
+          schema:
+            type: string
+        - name: X-GitHub-Event
+          in: header
+          required: false
+          description: GitHub event name; used to derive the normalised eventType.
+          schema:
+            type: string
+        - name: X-GitHub-Delivery
+          in: header
+          required: false
+          description: GitHub delivery id; used for redelivery dedup.
+          schema:
+            type: string
+        - name: X-Event-Type
+          in: header
+          required: false
+          description: Explicit normalised event type for non-GitHub senders.
+          schema:
+            type: string
+        - name: X-Delivery-Id
+          in: header
+          required: false
+          description: Delivery id for non-GitHub senders; used for redelivery dedup.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: Raw webhook payload; persisted verbatim.
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Raw webhook payload; persisted verbatim.
+              additionalProperties: true
+      responses:
+        "202":
+          description: Event ingested (or redelivery acknowledged)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookReceipt"
+        "400":
+          description: Invalid source slug or non-object JSON body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid signature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /webhook-sources:
+    get:
+      operationId: listWebhookSources
+      summary: List registered webhook sources
+      tags: [webhook-sources]
+      security: []
+      responses:
+        "200":
+          description: Registered sources, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSourceListResponse"
+        "401":
+          description: Not authenticated
+    post:
+      operationId: createWebhookSource
+      summary: Register a webhook source and generate its HMAC secret
+      description: >-
+        The generated secret is returned only in this response; configure it on the sending
+        system (e.g. as the GitHub webhook secret). Deliveries for a registered source must
+        be signed with it (`X-Hub-Signature-256`).
+      tags: [webhook-sources]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWebhookSourceRequest"
+      responses:
+        "201":
+          description: Source registered; the response carries the only copy of the secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSourceWithSecret"
+        "400":
+          description: Invalid slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+        "409":
+          description: A source with this slug is already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /webhook-sources/{source}:
+    delete:
+      operationId: deleteWebhookSource
+      summary: Delete a registered source
+      description: >-
+        Deliveries for the slug are afterwards treated like any unregistered source (env
+        fallback secret or the require-signature policy). Already-ingested external events
+        are kept: the audit trail is immutable (ADR 0008).
+      tags: [webhook-sources]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookSourceParam"
+      responses:
+        "204":
+          description: Source deleted; its external events remain
+        "401":
+          description: Not authenticated
+        "404":
+          description: No source is registered under this slug
+
+  /webhook-sources/{source}/rotate-secret:
+    post:
+      operationId: rotateWebhookSourceSecret
+      summary: Replace the source's secret with a newly generated one
+      description: >-
+        The old secret stops working immediately; update the sending system with the returned
+        secret, which is shown only in this response.
+      tags: [webhook-sources]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookSourceParam"
+      responses:
+        "200":
+          description: Secret rotated; the response carries the only copy of the new secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSourceWithSecret"
+        "401":
+          description: Not authenticated
+        "404":
+          description: No source is registered under this slug
+
+  /external-events:
+    get:
+      operationId: listExternalEvents
+      summary: List persisted external events, newest first
+      tags: [external-events]
+      security: []
+      parameters:
+        - name: source
+          in: query
+          required: false
+          description: Filter by source slug.
+          schema:
+            type: string
+        - name: eventType
+          in: query
+          required: false
+          description: Filter by normalised event type.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/SizeParam"
+      responses:
+        "200":
+          description: Page of external events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalEventListResponse"
+        "401":
+          description: Not authenticated
+
+  /external-events/{externalEventId}:
+    get:
+      operationId: getExternalEvent
+      summary: Fetch a single external event including its raw payload
+      tags: [external-events]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/ExternalEventIdParam"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalEventDetail"
+        "401":
+          description: Not authenticated
+        "404":
+          description: No external event exists with the given ID
+
+  /rules:
+    get:
+      operationId: listRules
+      summary: List incident rules, highest priority first
+      description: >-
+        Rules decide which external events become incidents. They are evaluated in ascending
+        `priority` order and the first enabled rule that matches an event creates the incident.
+      tags: [rules]
+      security: []
+      responses:
+        "200":
+          description: All configured rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleListResponse"
+        "401":
+          description: Not authenticated
+    post:
+      operationId: createRule
+      summary: Create an incident rule
+      tags: [rules]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleInput"
+      responses:
+        "201":
+          description: Rule created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rule"
+        "400":
+          description: Invalid rule definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+
+  /rules/{ruleId}:
+    get:
+      operationId: getRule
+      summary: Fetch a single rule
+      tags: [rules]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RuleIdParam"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rule"
+        "401":
+          description: Not authenticated
+        "404":
+          description: No rule exists with the given ID
+    put:
+      operationId: updateRule
+      summary: Replace a rule's definition
+      tags: [rules]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RuleIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleInput"
+      responses:
+        "200":
+          description: Rule updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rule"
+        "400":
+          description: Invalid rule definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+        "404":
+          description: No rule exists with the given ID
+    delete:
+      operationId: deleteRule
+      summary: Delete a rule
+      tags: [rules]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RuleIdParam"
+      responses:
+        "204":
+          description: Rule deleted
+        "401":
+          description: Not authenticated
+        "404":
+          description: No rule exists with the given ID
+
+components:
+  parameters:
+    UserListLimitParam:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of users to return (default 50, max 100).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+
+    UserListOffsetParam:
+      name: offset
+      in: query
+      required: false
+      description: Number of users to skip for pagination.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+    PageParam:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+    SizeParam:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+
+    IncidentIdParam:
+      name: incidentId
+      in: path
+      required: true
+      description: UUID of the target incident.
+      schema:
+        type: string
+        format: uuid
+        example: 018e2c5f-1234-7abc-8def-000000000001
+
+    NotificationIdParam:
+      name: notificationId
+      in: path
+      required: true
+      description: UUID of the target notification.
+      schema:
+        type: string
+        format: uuid
+        example: 018e2c5f-1234-7abc-8def-0000000000c1
+
+    WebhookSourceParam:
+      name: source
+      in: path
+      required: true
+      description: Operator-chosen slug identifying the sending system.
+      schema:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+        example: github
+
+    ExternalEventIdParam:
+      name: externalEventId
+      in: path
+      required: true
+      description: UUID of the external event (the `sourceId` carried on NATS events).
+      schema:
+        type: string
+        format: uuid
+        example: 018e2c5f-1234-7abc-8def-0000000000e1
+
+    RuleIdParam:
+      name: ruleId
+      in: path
+      required: true
+      description: UUID of the rule.
+      schema:
+        type: string
+        format: uuid
+        example: 018e2c5f-1234-7abc-8def-0000000000f1
+
+  responses:
+    RegenAccepted:
+      description: Regeneration task accepted for async processing
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/RegenAccepted"
+    IncidentNotFound:
+      description: No incident exists with the given ID
+    IncidentNotResolved:
+      description: Postmortem operations require the incident to be in resolved state
+
+  schemas:
+    UserRole:
+      type: string
+      description: |
+        Platform role aligned with the analysis object model.
+        `MEMBER` maps to TeamMember, `RESPONDER` to IncidentResponder, `COMMANDER` to IncidentCommander.
+      enum: [MEMBER, RESPONDER, COMMANDER]
+      example: MEMBER
+
+    User:
+      type: object
+      description: Public user profile (no credentials).
+      required: [id, email, displayName, role, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 018e2c5f-1234-7abc-8def-0000000000aa
+        email:
+          type: string
+          format: email
+          example: responder@example.com
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Alex Responder
+        role:
+          $ref: "#/components/schemas/UserRole"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-05-08T10:00:00Z"
+
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          example: new.user@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+          example: "change-me-8+"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: New User
+        inviteCode:
+          type: string
+          maxLength: 200
+          writeOnly: true
+          description: >-
+            Instance invitation code. Required when the deployment is
+            configured with one (public instances); ignored when the
+            instance leaves registration open.
+          example: let-me-in
+
+    UpdateProfileRequest:
+      type: object
+      description: >-
+        Partial profile update; at least one of `email` or `displayName` must be
+        present. `currentPassword` is required when `email` is present.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        email:
+          type: string
+          format: email
+          example: new.address@example.com
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Alex Responder
+        currentPassword:
+          type: string
+          format: password
+          writeOnly: true
+          example: "change-me-8+"
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      additionalProperties: false
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          writeOnly: true
+          example: "change-me-8+"
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+          example: "new-secret-9!"
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          example: responder@example.com
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          example: "change-me-8+"
+          minLength: 8
+
+    UserListResponse:
+      type: object
+      required: [items, total, limit, offset]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          type: integer
+          minimum: 0
+          description: Total users matching the query (ignoring pagination).
+          example: 2
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 50
+        offset:
+          type: integer
+          minimum: 0
+          example: 0
+
+    ErrorResponse:
+      type: object
+      description: Simple error payload for auth and validation failures.
+      required: [message]
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+          example: Invalid email or password
+
+    RegenAccepted:
+      type: object
+      description: Confirmation that an AI generation task was accepted for async processing.
+      required: [accepted, task]
+      additionalProperties: false
+      properties:
+        accepted:
+          type: boolean
+          example: true
+        task:
+          type: string
+          example: SUMMARY
+          enum: [SUMMARY, SEVERITY_SUGGESTION, SOLUTION_SUGGESTIONS, POSTMORTEM]
+
+    Severity:
+      type: string
+      enum: [SEV1, SEV2, SEV3, SEV4]
+      description: Incident severity. SEV1 is highest impact.
+
+    IncidentStatus:
+      type: string
+      enum: [open, investigating, resolved]
+
+    Incident:
+      type: object
+      description: An incident as stored by incident-service.
+      required: [id, title, status, severity, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Checkout 5xx spike
+        description:
+          type: [string, "null"]
+        status:
+          $ref: "#/components/schemas/IncidentStatus"
+        severity:
+          $ref: "#/components/schemas/Severity"
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: [string, "null"]
+          format: date-time
+        summary:
+          type: [string, "null"]
+          description: AI-generated narrative summary. Regenerable on demand.
+        summaryGeneratedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the AI summary was last generated.
+        severitySuggestion:
+          type: [string, "null"]
+          description: 'AI-suggested severity with reasoning, formatted as "SEV<n>: <reason>".'
+        severitySuggestionGeneratedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the AI severity suggestion was last generated.
+        solutions:
+          type: [string, "null"]
+          description: AI-suggested remediation steps, one per line.
+        solutionsGeneratedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the AI solution suggestions were last generated.
+        postmortem:
+          type: [string, "null"]
+          description: AI-drafted postmortem. Only set for resolved incidents.
+        postmortemGeneratedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the AI postmortem was last generated.
+        assignedUserIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: >-
+            UUIDs of the responders currently assigned to this incident
+            (see PATCH /incidents/{incidentId}/assign).
+          example: ["018e2c5f-1234-7abc-8def-0000000000aa"]
+
+    IncidentEvent:
+      type: object
+      description: One entry from an incident's append-only Event Log.
+      required: [timestamp, type, description]
+      additionalProperties: false
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        type:
+          type: string
+          example: status_changed
+        description:
+          type: string
+          example: "status: open -> investigating"
+        newValue:
+          type: string
+          description: >-
+            New value after the change: the new status for status_changed
+            entries and the new severity for severity_changed entries. Lets
+            clients color-code timeline entries without parsing the
+            description. Absent for other entry types and for events stored
+            before this field existed.
+          example: investigating
+
+    SummaryResponse:
+      type: object
+      description: >
+        Latest AI-generated narrative summary for an incident (returned by GET
+        in a later release; used now as the structured LLM output contract).
+      required: [summary]
+      additionalProperties: false
+      example:
+        summary: >-
+          Checkout API latency spiked after deploy v2.4.1; error rate on
+          payment-service rose to 12%.
+      properties:
+        summary:
+          type: string
+          example: >-
+            Checkout API latency spiked after deploy v2.4.1; error rate on
+            payment-service rose to 12%.
+
+    SeverityResponse:
+      type: object
+      description: >
+        Latest AI-generated severity recommendation with rationale (GET in a
+        later release; structured LLM output contract today).
+      required: [severity, reason]
+      additionalProperties: false
+      example:
+        severity: SEV2
+        reason: >-
+          Customer-facing checkout degraded for more than 15 minutes with no
+          workaround.
+      properties:
+        severity:
+          $ref: "#/components/schemas/Severity"
+        reason:
+          type: string
+          example: >-
+            Customer-facing checkout degraded for more than 15 minutes with no
+            workaround.
+
+    SolutionsResponse:
+      type: object
+      description: >
+        Latest AI-generated remediation suggestions (GET in a later release;
+        structured LLM output contract today).
+      required: [solutions]
+      additionalProperties: false
+      example:
+        solutions:
+          - Roll back payment-service to v2.3.9
+          - Scale checkout-api replicas to 6
+      properties:
+        solutions:
+          type: array
+          items:
+            type: string
+          example:
+            - Roll back payment-service to v2.3.9
+            - Scale checkout-api replicas to 6
+
+    CreateIncidentRequest:
+      type: object
+      description: Request to create a new incident manually.
+      required: [title, severity]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+          example: Database migration rollback needed
+        description:
+          type: string
+          maxLength: 4000
+          example: Migration 2026_07_01 left the orders table partially indexed.
+        severity:
+          $ref: "#/components/schemas/Severity"
+
+    UpdateDescriptionRequest:
+      type: object
+      description: Request to set or clear the incident description. An empty string clears it.
+      required: [description]
+      additionalProperties: false
+      properties:
+        description:
+          type: string
+          maxLength: 4000
+          example: Checkout error rate crossed 5% after deploy v2.4.1.
+
+    UpdateStatusRequest:
+      type: object
+      description: Request to update incident status.
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: "#/components/schemas/IncidentStatus"
+
+    EscalateSeverityRequest:
+      type: object
+      description: Request to set incident severity (any level, higher or lower).
+      required: [severity]
+      additionalProperties: false
+      properties:
+        severity:
+          $ref: "#/components/schemas/Severity"
+
+    AssignIncidentRequest:
+      type: object
+      description: Request to assign or unassign responders.
+      required: [userIds]
+      additionalProperties: false
+      properties:
+        userIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: UUIDs of users to assign. Send empty array to clear all assignments.
+          example: ["018e2c5f-1234-7abc-8def-0000000000aa"]
+
+    Comment:
+      type: object
+      description: An immutable comment on an incident, authored by a user.
+      required: [id, incidentId, authorId, text, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        incidentId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+          description: UUID of the user who wrote the comment
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateCommentRequest:
+      type: object
+      description: Request to add a comment to an incident.
+      required: [text]
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          example: "Rolled back deployment v2.4.1; monitoring error rate now."
+
+    CommentListResponse:
+      type: object
+      required: [items, total, page, size]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Comment"
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+        page:
+          type: integer
+          minimum: 0
+          example: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 50
+
+    IncidentListResponse:
+      type: object
+      required: [items, total, page, size]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Incident"
+        total:
+          type: integer
+          minimum: 0
+          example: 5
+        page:
+          type: integer
+          minimum: 0
+          example: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 50
+
+    PostmortemResponse:
+      type: object
+      description: >
+        Latest AI-generated postmortem draft for a resolved incident (GET in a
+        later release; structured LLM output contract today).
+      required: [rootCause, timeline, actionItems]
+      additionalProperties: false
+      example:
+        rootCause: Connection pool misconfiguration in payment-service v2.4.1
+        timeline:
+          - "14:02 Deploy v2.4.1 completed"
+          - "14:18 Checkout error rate crossed 5%"
+        actionItems:
+          - Add pool-size validation to deploy checklist
+          - Alert on checkout latency SLO burn
+      properties:
+        rootCause:
+          type: string
+          example: Connection pool misconfiguration in payment-service v2.4.1
+        timeline:
+          type: array
+          items:
+            type: string
+          example:
+            - "14:02 Deploy v2.4.1 completed"
+            - "14:18 Checkout error rate crossed 5%"
+        actionItems:
+          type: array
+          items:
+            type: string
+          example:
+            - Add pool-size validation to deploy checklist
+            - Alert on checkout latency SLO burn
+
+    NotificationType:
+      type: string
+      description: Category of a notification, derived from the incident event that produced it.
+      enum: [INCIDENT_CREATED, SEVERITY_ESCALATED, STATUS_CHANGED, INCIDENT_RESOLVED, COMMENT_ADDED, INCIDENT_ASSIGNED]
+
+    Notification:
+      type: object
+      description: An in-app notification about an incident event.
+      required: [id, incidentId, type, message, read, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        incidentId:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        recipientId:
+          type: [string, "null"]
+          format: uuid
+          description: Target user for a personal notification; null for a broadcast visible to everyone.
+        message:
+          type: string
+          example: You were assigned to an incident.
+        read:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationListResponse:
+      type: object
+      required: [items, total, page, size, unreadCount]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        total:
+          type: integer
+          minimum: 0
+          example: 3
+        page:
+          type: integer
+          minimum: 0
+          example: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 50
+        unreadCount:
+          type: integer
+          minimum: 0
+          description: Number of unread notifications for the calling user (independent of pagination).
+          example: 2
+
+    WebhookReceipt:
+      type: object
+      description: Acknowledgement returned by the webhook ingest endpoint.
+      required: [id, source, eventType, receivedAt, duplicate]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: External Event id; the `sourceId` on the resulting NATS event.
+          example: 018e2c5f-1234-7abc-8def-0000000000e1
+        source:
+          type: string
+          example: github
+        eventType:
+          type: string
+          description: Normalised event type Rules are evaluated against.
+          example: ci_failure
+        receivedAt:
+          type: string
+          format: date-time
+        duplicate:
+          type: boolean
+          description: True when a redelivery matched an already-stored event (not re-published).
+          example: false
+
+    ExternalEventSummary:
+      type: object
+      description: External event list entry (without the raw payload).
+      required: [id, source, eventType, receivedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 018e2c5f-1234-7abc-8def-0000000000e1
+        source:
+          type: string
+          example: github
+        eventType:
+          type: string
+          example: ci_failure
+        deliveryId:
+          type: string
+          description: Sender-supplied delivery id (e.g. X-GitHub-Delivery), used for dedup.
+        receivedAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+          description: Set once the NATS publish succeeded; absent while the publish is pending.
+
+    ExternalEventDetail:
+      type: object
+      description: Single external event including the verbatim raw payload.
+      required: [id, source, eventType, receivedAt, rawPayload]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 018e2c5f-1234-7abc-8def-0000000000e1
+        source:
+          type: string
+          example: github
+        eventType:
+          type: string
+          example: ci_failure
+        deliveryId:
+          type: string
+          description: Sender-supplied delivery id (e.g. X-GitHub-Delivery), used for dedup.
+        receivedAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+          description: Set once the NATS publish succeeded; absent while the publish is pending.
+        rawPayload:
+          type: object
+          description: The original webhook payload, preserved verbatim.
+          additionalProperties: true
+
+    ExternalEventListResponse:
+      type: object
+      description: Page of external events, newest first.
+      required: [items, total, page, size]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExternalEventSummary"
+        total:
+          type: integer
+          minimum: 0
+          example: 1
+        page:
+          type: integer
+          minimum: 0
+          example: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 50
+
+    WebhookSource:
+      type: object
+      description: A registered webhook source; the secret is never included.
+      required: [slug, createdAt]
+      additionalProperties: false
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+          description: Path segment senders deliver to (`POST /webhooks/{slug}`).
+          example: github
+        createdAt:
+          type: string
+          format: date-time
+        secretRotatedAt:
+          type: string
+          format: date-time
+          description: Set once the secret has been rotated after creation.
+        lastEventAt:
+          type: string
+          format: date-time
+          description: Receipt time of the newest external event for this slug; absent if none arrived yet.
+
+    RuleOperator:
+      type: string
+      description: >-
+        How a condition compares the value at its field path against the
+        condition value. `exists`/`not_exists` ignore the value; every other
+        operator compares the field's scalar value as a string.
+      enum:
+        - equals
+        - not_equals
+        - contains
+        - not_contains
+        - matches
+        - in
+        - exists
+        - not_exists
+
+    RuleCondition:
+      type: object
+      description: >-
+        A single match condition. The field is a dotted path into the event,
+        rooted at an object exposing `source`, `eventType` and `payload` (the
+        raw webhook body), e.g. `payload.workflow_run.conclusion`.
+      required: [field, operator]
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+          description: Dotted path into the event, e.g. `payload.workflow_run.conclusion`.
+          example: payload.workflow_run.conclusion
+        operator:
+          $ref: "#/components/schemas/RuleOperator"
+        value:
+          type: string
+          description: >-
+            Comparison value. For `in` this is a comma-separated list. Ignored by
+            `exists`/`not_exists`.
+          example: failure
+
+    RuleMetadataField:
+      type: object
+      description: A labelled value pulled from the event into the incident description.
+      required: [label, field]
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          example: Repository
+        field:
+          type: string
+          description: Dotted path into the event.
+          example: payload.repository.full_name
+
+    RuleInput:
+      type: object
+      description: Definition used to create or replace a rule.
+      required: [name, severity, titleTemplate]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Human-readable rule name.
+          example: GitHub CI failures
+        enabled:
+          type: boolean
+          default: true
+        priority:
+          type: integer
+          default: 100
+          description: Lower runs first; the first matching enabled rule wins.
+          example: 100
+        source:
+          type: string
+          description: Only evaluate events from this source slug; omit to match any source.
+          example: github
+        conditions:
+          type: array
+          description: All conditions must match (logical AND). An empty list matches every event.
+          items:
+            $ref: "#/components/schemas/RuleCondition"
+        severity:
+          $ref: "#/components/schemas/Severity"
+        titleTemplate:
+          type: string
+          description: Incident title; supports `{{dotted.path}}` placeholders.
+          example: "CI failure: {{payload.workflow_run.name}}"
+        descriptionTemplate:
+          type: string
+          description: Optional leading description text; supports `{{dotted.path}}` placeholders (Markdown).
+        metadataFields:
+          type: array
+          description: Fields rendered as a labelled Markdown list appended to the description.
+          items:
+            $ref: "#/components/schemas/RuleMetadataField"
+        dedupKeyTemplate:
+          type: string
+          description: >-
+            Placeholder template computing a dedup key; at most one incident is created per
+            (rule, key). Empty falls back to the event id, e.g. `{{payload.workflow_run.id}}`.
+          example: "{{payload.workflow_run.id}}"
+
+    Rule:
+      type: object
+      description: A configured incident rule.
+      required:
+        - id
+        - name
+        - enabled
+        - priority
+        - conditions
+        - severity
+        - titleTemplate
+        - metadataFields
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        enabled:
+          type: boolean
+        priority:
+          type: integer
+        source:
+          type: string
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleCondition"
+        severity:
+          $ref: "#/components/schemas/Severity"
+        titleTemplate:
+          type: string
+        descriptionTemplate:
+          type: string
+        metadataFields:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleMetadataField"
+        dedupKeyTemplate:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    RuleListResponse:
+      type: object
+      description: All configured rules, highest priority first.
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rule"
+
+    WebhookSourceListResponse:
+      type: object
+      description: Registered webhook sources, oldest first.
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookSource"
+
+    CreateWebhookSourceRequest:
+      type: object
+      required: [slug]
+      additionalProperties: false
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+          description: Lowercase slug identifying the sending system; becomes the `/webhooks/{slug}` path segment.
+          example: grafana
+
+    WebhookSourceWithSecret:
+      type: object
+      description: >-
+        Create/rotate response carrying the generated HMAC secret. The secret is not retrievable
+        afterwards; the server keeps it only for signature verification.
+      required: [slug, secret, createdAt]
+      additionalProperties: false
+      properties:
+        slug:
+          type: string
+          example: grafana
+        secret:
+          type: string
+          description: Hex-encoded 256-bit secret for HMAC-SHA256 signing (`X-Hub-Signature-256`).
+          example: 6bc1bee22e409f96e93d7e117393172aad4c8f10b0e6371b2b647a2f45c7c463
+        createdAt:
+          type: string
+          format: date-time
+        secretRotatedAt:
+          type: string
+          format: date-time
+          description: Set when this response comes from a rotation.
