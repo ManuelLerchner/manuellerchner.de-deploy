@@ -57,6 +57,10 @@ prometheus.exporter.unix "host" {
   procfs_path = "/host/proc"
   sysfs_path  = "/host/sys"
   rootfs_path = "/host/root"
+
+  textfile {
+    directory = "/host/root/srv/data/metrics" // written by update.sh
+  }
 }
 
 prometheus.scrape "host" {

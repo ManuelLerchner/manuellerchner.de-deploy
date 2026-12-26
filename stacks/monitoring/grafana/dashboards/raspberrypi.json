@@ -662,12 +662,100 @@
       "options": {}
     },
     {
+      "id": 19,
+      "type": "bargauge",
+      "title": "Age of our images",
+      "description": "Days since GitHub built the image that runs now",
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 14
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sort_desc(label_replace((time() - image_created_timestamp_seconds{image=~\"ghcr.io/manuellerchner/.*\"}) / 86400, \"name\", \"$1\", \"image\", \".*/manuellerchner/(.*):.*\"))",
+          "legendFormat": "{{name}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: days",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "bargauge",
+      "title": "Age of third-party images",
+      "description": "Days since the publisher built the image that runs now",
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 14
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sort_desc(label_replace((time() - image_created_timestamp_seconds{image!~\"ghcr.io/manuellerchner/.*\"}) / 86400, \"name\", \"$1\", \"image\", \"(.*)\"))",
+          "legendFormat": "{{name}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: days",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
       "id": 8,
       "type": "logs",
       "title": "Errors",
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 57,
         "w": 24,
         "h": 9
       },
@@ -696,7 +784,7 @@
       "title": "Logs",
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 66,
         "w": 24,
         "h": 14
       },
