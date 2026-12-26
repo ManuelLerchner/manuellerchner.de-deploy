@@ -51,6 +51,16 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now deploy-update.timer
 ```
 
+Only one Caddy service may run, otherwise a reload reaches just one of them: `sudo systemctl disable --now caddy-api`.
+
+Compressed swap makes 4 GB of memory go further: install `systemd-zram-generator` and put this in `/etc/systemd/zram-generator.conf`:
+
+```
+[zram0]
+zram-size = ram / 2
+swap-priority = 100
+```
+
 The memory limits in `stacks/monitoring/` only work with `cgroup_enable=memory cgroup_memory=1` in `/boot/firmware/cmdline.txt`.
 
 ### Moving from PM2

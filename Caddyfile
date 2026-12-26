@@ -67,3 +67,12 @@ grafana.manuellerchner.de {
 panic.manuellerchner.de {
 	reverse_proxy localhost:18080
 }
+
+# Pi-hole's admin page, only from the local network
+http://pi.hole {
+	@lan remote_ip private_ranges
+	handle @lan {
+		reverse_proxy localhost:8080
+	}
+	respond 403
+}
