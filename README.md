@@ -30,6 +30,10 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 **Turn on alert emails:** `sops edit secrets/grafana.env`, fill in the `GF_SMTP_*` values and set `GF_SMTP_ENABLED=true`. `ALERT_EMAIL` is the recipient. Its domain only receives mail, so sending needs an account elsewhere.
 
+**Get an email when the Pi is down:** Alloy requests the healthchecks.io URL in `secrets/alloy.env` every 5 minutes. Set the check's period and grace time to 10 minutes each.
+
+**Pi-hole numbers in Grafana:** `secrets/pihole.env` holds an app password, created in Pi-hole under Settings > Web interface / API.
+
 **Deploy now:** `sudo systemctl start deploy-update` on the Pi. Logs: `journalctl -u deploy-update`.
 
 ## Setup on the Pi
@@ -61,7 +65,7 @@ zram-size = ram / 2
 swap-priority = 100
 ```
 
-The memory limits in `stacks/monitoring/` only work with `cgroup_enable=memory cgroup_memory=1` in `/boot/firmware/cmdline.txt`.
+The memory limits and the memory graph per container need `cgroup_enable=memory cgroup_memory=1` at the end of the line in `/boot/cmdline.txt` (`/boot/firmware/cmdline.txt` on newer systems) and a reboot.
 
 ### Moving from PM2
 

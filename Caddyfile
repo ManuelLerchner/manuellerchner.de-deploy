@@ -1,3 +1,30 @@
+{
+	servers {
+		# Cloudflare, from https://www.cloudflare.com/ips
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers Cf-Connecting-Ip
+	}
+
+	# Logs keep no full IP address, header or query string.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask 16 32
+				request>client_ip ip_mask 16 32
+				request>headers delete
+				request>uri regexp \?.* ""
+				resp_headers delete
+			}
+		}
+	}
+}
+
+(access_log) {
+	log
+	log_append country {header.Cf-Ipcountry}
+}
+
 # Container ports are defined in compose.yaml.
 
 www.manuellerchner.de {
@@ -5,66 +32,82 @@ www.manuellerchner.de {
 }
 
 manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8001
 }
 
 pathfinder.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8002
 }
 
 lambdacalculus.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8003
 }
 
 monopoly.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8004
 }
 
 minecraft-bot.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8005
 }
 
 taskplanner.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8006
 }
 
 mocktrading.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8007
 }
 
 expensetracker.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8008
 }
 
 tile-planner.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8009
 }
 
 algoexplorer.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8010
 }
 
 compilers.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:8011
 }
 
 api.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:4000
 }
 
 pi.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:3000
 }
 
 restaurantapp.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:3019
 }
 
 grafana.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:3030
 }
 
 panic.manuellerchner.de {
+	import access_log
 	reverse_proxy localhost:18080
 }
 
