@@ -1,0 +1,29 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Compose file
+        run: |
+          touch /tmp/grafana.env
+          SECRETS_DIR=/tmp docker compose config --quiet
+      - name: Caddyfile
+        run: docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: Shell scripts
+        run: shellcheck update.sh
+      - name: Every secret is encrypted
+        run: |
+          for f in secrets/*.env; do
+            [ -e "$f" ] || continue
+            grep -q '^sops_mac=ENC' "$f" || { echo "::error file=$f::not encrypted with SOPS"; exit 1; }
+          done
