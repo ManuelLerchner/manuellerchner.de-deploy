@@ -33,15 +33,20 @@ update_stack() {
     docker compose --project-directory "$1" up --detach --remove-orphans
 }
 
-# Alloy reads this file, Grafana shows the age of each image.
-write_image_dates() {
+# Alloy reads this file, Grafana shows the age and commit of each image. The commit
+# is a separate metric: as a label on the date, every update would start a new
+# series and the "Image updated" alert would never see a change.
+write_image_metrics() {
   dir=/srv/data/metrics
   mkdir -p "$dir"
   docker ps --format '{{.Image}}' | sort -u |
-    xargs docker image inspect --format '{{if .RepoTags}}{{index .RepoTags 0}} {{.Created}}{{end}}' |
-    while read -r image created; do
+    xargs docker image inspect --format '{{if .RepoTags}}{{index .RepoTags 0}} {{.Created}} {{with .Config.Labels}}{{index . "org.opencontainers.image.revision"}} {{index . "org.opencontainers.image.source"}}{{end}}{{end}}' |
+    while read -r image created commit repo; do
       [ -n "$created" ] || continue
       echo "image_created_timestamp_seconds{image=\"$image\"} $(date -d "$created" +%s)"
+      case "$image" in ghcr.io/manuellerchner/*) ;; *) continue ;; esac
+      [ -n "$repo" ] || continue
+      echo "image_commit_info{image=\"$image\",commit=\"$(printf %.7s "$commit")\",url=\"$repo/commit/$commit\"} 1"
     done > "$dir/images.tmp"
   mv "$dir/images.tmp" "$dir/images.prom"
 }
@@ -57,7 +62,7 @@ main() {
     update_stack "$stack" || failed="$failed $stack"
   done
 
-  write_image_dates || echo "Could not write the image dates" >&2
+  write_image_metrics || echo "Could not write the image metrics" >&2
 
   caddy validate --config Caddyfile
   sudo caddy reload --config Caddyfile

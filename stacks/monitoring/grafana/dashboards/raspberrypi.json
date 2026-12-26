@@ -665,7 +665,7 @@
       "id": 19,
       "type": "bargauge",
       "title": "Age of our images",
-      "description": "Days since GitHub built the image that runs now",
+      "description": "Days since GitHub built the image that runs now. Click a bar to open its commit; images without a recorded commit link to their repo.",
       "gridPos": {
         "x": 0,
         "y": 43,
@@ -679,8 +679,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sort_desc(label_replace((time() - image_created_timestamp_seconds{image=~\"ghcr.io/manuellerchner/.*\"}) / 86400, \"name\", \"$1\", \"image\", \".*/manuellerchner/(.*):.*\"))",
-          "legendFormat": "{{name}}",
+          "expr": "sort_desc(label_replace((time() - image_created_timestamp_seconds{image=~\"ghcr.io/manuellerchner/.*\"}) / 86400 * on(image) group_left(commit, url) image_commit_info or on(image) label_replace((time() - image_created_timestamp_seconds{image=~\"ghcr.io/manuellerchner/.*\"}) / 86400, \"url\", \"https://github.com/$1\", \"image\", \"ghcr.io/([^/]+/[^/:]+).*\"), \"name\", \"$1\", \"image\", \".*/manuellerchner/(.*):.*\"))",
+          "legendFormat": "{{name}} {{commit}}",
           "instant": true
         }
       ],
@@ -692,7 +692,14 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "links": [
+            {
+              "title": "Open on GitHub",
+              "url": "${__field.labels.url}",
+              "targetBlank": true
+            }
+          ]
         }
       },
       "options": {
