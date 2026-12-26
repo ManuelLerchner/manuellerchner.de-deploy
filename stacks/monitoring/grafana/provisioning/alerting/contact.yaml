@@ -6,7 +6,17 @@ contactPoints:
         type: email
         settings:
           addresses: $ALERT_EMAIL
+  - name: email-event
+    receivers:
+      - uid: email-event
+        type: email
+        disableResolveMessage: true # an event has nothing to resolve
+        settings:
+          addresses: $ALERT_EMAIL
 policies:
   - receiver: email
     group_by: [alertname]
     repeat_interval: 24h
+    routes:
+      - receiver: email-event
+        object_matchers: [[alertname, "=", Image updated]]
