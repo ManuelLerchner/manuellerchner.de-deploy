@@ -61,7 +61,12 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {}
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
       },
       "options": {
         "reduceOptions": {
@@ -95,7 +100,12 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {}
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
       },
       "options": {
         "reduceOptions": {
@@ -181,7 +191,11 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
         }
       },
       "options": {
@@ -282,7 +296,12 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {}
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
       },
       "options": {
         "orientation": "horizontal",
@@ -318,7 +337,12 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {}
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
       },
       "options": {
         "orientation": "horizontal",
@@ -354,7 +378,12 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {}
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        }
       },
       "options": {
         "orientation": "horizontal",
