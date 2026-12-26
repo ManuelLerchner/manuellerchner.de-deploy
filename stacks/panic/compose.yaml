@@ -140,7 +140,7 @@ services:
 
   swagger-ui:
     <<: *app
-    image: swaggerapi/swagger-ui:v5.32.6
+    image: swaggerapi/swagger-ui:v5.36.0
     environment:
       SWAGGER_JSON: /openapi.yaml
       BASE_URL: /swagger
