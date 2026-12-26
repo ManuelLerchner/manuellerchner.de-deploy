@@ -149,7 +149,7 @@ services:
 
   postgres:
     <<: *app
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: devops
       POSTGRES_PASSWORD: panic-public-postgres-password
@@ -164,7 +164,7 @@ services:
 
   # Creates the databases that don't exist yet, then exits.
   postgres-init:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     restart: on-failure
     entrypoint: [/bin/bash, /init-dbs.sh]
     environment:
