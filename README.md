@@ -1,21 +1,86 @@
-# manuellerchner.de — Deploy
+# manuellerchner.de-deploy
 
-[![Build](https://github.com/ManuelLerchner/manuellerchner.de-deploy/actions/workflows/build.yml/badge.svg)](https://github.com/ManuelLerchner/manuellerchner.de-deploy/actions/workflows/build.yml)
 [![Domain health](https://github.com/ManuelLerchner/manuellerchner.de-deploy/actions/workflows/health-check-domains.yml/badge.svg)](https://github.com/ManuelLerchner/manuellerchner.de-deploy/actions/workflows/health-check-domains.yml)
 
-Declarative homelab deployment for Raspberry Pi.
-Single source of truth: [`apps.yaml`](apps.yaml).
-Caddyfile and README are auto-generated — **do not edit by hand**.
-
-## Architecture
+Runs everything under `manuellerchner.de` on a Raspberry Pi.
 
 ```
-apps.yaml ──► scripts/gen_caddyfile.py ──► Caddyfile ──► symlinked to /etc/caddy/Caddyfile
-         ╰──► deploy.py ──► git pull + PM2/Docker Compose + Caddy per app
+push to an app repo → GitHub Actions builds an arm64 image → GHCR
+Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what changed
 ```
 
-**Permissions:** `/srv/apps` owned by `pi:deploy` (setgid). Both `pi` and `caddy` are
-members of the `deploy` group, so Caddy can read static build output without sudo.
+| File | Purpose |
+|------|---------|
+| `compose.yaml` | All apps and their local ports |
+| `monitoring/` | Grafana, Loki, Prometheus, Alloy: logs, dashboard, alerts |
+| `Caddyfile` | Domain → port |
+| `secrets/*.env` | Env files, encrypted with SOPS |
+| `update.sh`, `systemd/` | Applies all of the above on the Pi |
+| `.github/workflows/build-image.yml` | Shared image build, called by every app repo |
+
+## Common tasks
+
+**Add an app:** add a `Dockerfile` and a `publish-image.yml` to its repo (copy from any other app), then a service in `compose.yaml`, a domain in `Caddyfile`, and a probe in `monitoring/config.alloy`. New GHCR packages start private: set them to public once.
+
+**Roll back an app:** replace `latest` in `compose.yaml` with an older tag such as `sha-1a2b3c4`, and push.
+
+**Change a secret:** `sops edit secrets/backend.env`, commit, push.
+
+**Turn on alert emails:** `sops edit secrets/grafana.env`, fill in the `GF_SMTP_*` values and set `GF_SMTP_ENABLED=true`. `ALERT_EMAIL` is the recipient. Its domain only receives mail, so sending needs an account elsewhere.
+
+**Deploy now:** `sudo systemctl start deploy-update` on the Pi. Logs: `journalctl -u deploy-update`.
+
+## Setup on the Pi
+
+Needs Docker with the Compose plugin, Caddy, and [SOPS](https://github.com/getsops/sops/releases) (`sops_*_arm64.deb`).
+
+Copy the age private key to `~/.config/sops/age/keys.txt` (mode 600), then:
+
+```bash
+sudo install -d -o pi -g pi /srv/deploy /srv/panic /srv/data /srv/data/restaurantapp
+sudo install -d -o pi -g pi -m 700 /srv/secrets
+git clone https://github.com/ManuelLerchner/manuellerchner.de-deploy.git /srv/deploy
+
+sudo ln -sf /srv/deploy/Caddyfile /etc/caddy/Caddyfile
+echo 'pi ALL=(ALL) NOPASSWD: /usr/bin/caddy reload *' | sudo tee /etc/sudoers.d/caddy-reload
+
+sudo cp /srv/deploy/systemd/* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now deploy-update.timer
+```
+
+The memory limits in `monitoring/` only work with `cgroup_enable=memory cgroup_memory=1` in `/boot/firmware/cmdline.txt`.
+
+### Moving from PM2
+
+Do this once, after all images exist, and then follow the setup above:
+
+```bash
+sudo systemctl disable --now pm2-pi dyndns     # frees the ports and closes the databases
+sudo install -d -o pi -g pi /srv/data /srv/data/restaurantapp
+cp /srv/apps/RestaurantApp/src/main/resources/restaurantDatabase.h2.mv.db /srv/data/restaurantapp/
+sudo rm -rf /srv/deploy                        # the setup clones it again
+
+# No longer part of the Panic stack on the Pi
+docker rm -f panic-at-the-console-grafana-1 panic-at-the-console-prometheus-1
+```
+
+To go back: stop the timer, `docker compose down`, `git checkout 7297e9b`, `sudo caddy reload --config /srv/deploy/Caddyfile`, `sudo systemctl enable --now pm2-pi dyndns`.
+
+Once everything works, remove PM2 and the old checkouts:
+
+```bash
+pm2 kill && npm rm -g pm2
+sudo rm /etc/systemd/system/pm2-pi.service /etc/systemd/system/dyndns.service
+sudo systemctl daemon-reload
+rm -rf ~/.pm2 /srv/apps    # includes the old env files and the old RestaurantApp database
+```
+
+## Security
+
+This repo is public. `secrets/` is only as safe as the age private key, and old versions stay in the git history: if the key leaks, change every secret. The demo credentials in PanicAtTheConsole's `pi.env` are deliberately public.
+
+`pi-controller` operates a door relay. It writes to the host's GPIO files, and anything pushed to its `main` branch runs on the Pi within minutes.
 
 ## Domain health (GitHub Actions)
 
@@ -38,110 +103,3 @@ In **Security → WAF → Custom rules** (same zone as `manuellerchner.de`), cre
 Confirm with: `curl -sS -o /dev/null -w '%{http_code}\n' -H "x-domain-health-check: YOUR_SECRET" 'https://example.manuellerchner.de/'`
 — expect **200** (or 3xx then 200 with `-L`). If curl works locally but Actions does not, the secret or WAF expression differs.
 
-## Env files & persistent data
-
-Paths below are **relative to each app's** `deploy_path` on the Pi (see [`apps.yaml`](apps.yaml)).
-Compose environment values can be stored in `apps.yaml`; only use that for public/demo deployments.
-
-| App | `env_file` | `data_file` | `post_deploy_cmd` | Notes |
-|-----|------------|-------------|-------------------|-------|
-| **Monopoly** | `.env` | — | — | Present in the app repo (build-time); override locally if needed. |
-| **TilePlanner** | `.env` | — | — | Present in the app repo (build-time); override locally if needed. |
-| **PiController** | `config/config.env` | — | `[ -f config/config.env ] \|\| cp /home/pi/Manuel-Lerchner-Website/config/config.env config/config.env` | Manual on the Pi — not in git. Create from app docs / prior machine. |
-| **Backend** | `dotenv/.env` | — | `[ -f dotenv/.env ] \|\| cp dotenv/.env.example dotenv/.env` | Manual on the Pi — copy from dotenv/.env.example and fill secrets. |
-| **RestaurantApp** | — | `src/main/resources/restaurantDatabase.h2.mv.db` | `mkdir -p src/main/resources \|\| exit $?; B=/home/pi/RestaurantApp/restaurantDatabase.h2.mv.db; T=src/main/resources/restaurantDatabase.h2.mv.db; if [ -f "$B" ] && { [ ! -f "$T" ] \|\| [ "$(stat -c%s "$B")" -gt "$(stat -c%s "$T")" ]; }; then cp "$B" "$T"; fi` | H2 stores data under src/main/resources/ (see jdbc URL in application.properties), not the repo root. Copy from ~/RestaurantApp/restaurantDatabase.h2.mv.db if missing or stale after deploy. |
-| **PanicAtTheConsole** | `.env` | — | — | Public deployment configuration managed in apps.yaml; Ollama only. |
-| **DYNDNS** | `config/.env` | — | `[ -f config/.env ] \|\| cp /home/pi/DeinServerHost-DynDNS-Handler/config/.env config/.env` | Manual on the Pi — not in git. |
-
-## Static Sites
-
-| App | Domain | Build |
-|-----|--------|-------|
-| **Website** | [manuellerchner.de](https://manuellerchner.de) | *(none — pure static)* |
-| **Pathfinder** | [pathfinder.manuellerchner.de](https://pathfinder.manuellerchner.de) | `npm ci && npm run build` |
-| **LambdaCalculus** | [lambdacalculus.manuellerchner.de](https://lambdacalculus.manuellerchner.de) | *(none — pure static)* |
-| **Monopoly** | [monopoly.manuellerchner.de](https://monopoly.manuellerchner.de) | `npm ci && npm run build` |
-| **MinecraftBot** | [minecraft-bot.manuellerchner.de](https://minecraft-bot.manuellerchner.de) | `npm ci && npm run build` |
-| **TaskPlanner** | [taskplanner.manuellerchner.de](https://taskplanner.manuellerchner.de) | `npm ci && npm run build` |
-| **MockTrading** | [mocktrading.manuellerchner.de](https://mocktrading.manuellerchner.de) | `npm ci && npm run build` |
-| **ExpenseTracker** | [expensetracker.manuellerchner.de](https://expensetracker.manuellerchner.de) | `npm ci && npm run build` |
-| **TilePlanner** | [tile-planner.manuellerchner.de](https://tile-planner.manuellerchner.de) | `npm ci && npm run build` |
-| **AlgoExplorer** | [algoexplorer.manuellerchner.de](https://algoexplorer.manuellerchner.de) | `npm ci && npm run build` |
-
-## Pi Build Limits
-
-`deploy.py build` runs configured builds in a user systemd scope. GitHub Actions runs the portable build command above without these limits.
-For unattended deployments, enable the Pi user's systemd manager once: `sudo loginctl enable-linger pi`.
-
-| App | CPU quota | Memory high/max/swap | Node heap | Nice | I/O priority | Install output |
-|-----|-----------|----------------------|-----------|------|--------------|----------------|
-| **Pathfinder** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **Monopoly** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **MinecraftBot** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **TaskPlanner** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **MockTrading** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **ExpenseTracker** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **TilePlanner** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **AlgoExplorer** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **PiController** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **Backend** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **RestaurantApp** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-| **DYNDNS** | `200%` | `1200M` / `1500M` / `0` | `1024 MiB` | `10` | class `2`, level `5` | `--foreground-scripts --no-progress` |
-
-## Backend Services (PM2)
-
-| App | Domain | Port | Runtime |
-|-----|--------|------|---------|
-| **PiController** | [pi.manuellerchner.de](https://pi.manuellerchner.de) | `3000` | Node.js |
-| **Backend** | [api.manuellerchner.de](https://api.manuellerchner.de) | `4000` | Node.js |
-| **RestaurantApp** | [restaurantapp.manuellerchner.de](https://restaurantapp.manuellerchner.de) | `3019` | Java (Spring Boot) |
-
-## Docker Compose Services
-
-| App | Domain | Port | Compose project | Overrides |
-|-----|--------|------|-----------------|-----------|
-| **PanicAtTheConsole** | [panic.manuellerchner.de](https://panic.manuellerchner.de) | `18080` | `panic-at-the-console` | `compose-overrides/panic-at-the-console.yml` |
-
-## Background Services (PM2, no domain)
-
-| App | PM2 name |
-|-----|----------|
-| **DYNDNS** | `DYNDNS` |
-
-## Redirects (Caddy only)
-
-| From | To |
-|------|----|
-| `www.manuellerchner.de` | `https://{labels.1}.{labels.0}{uri}` |
-
-## Passthroughs (external, Caddy only)
-
-| Name | Domain | Proxy |
-|------|--------|-------|
-| **n8n** | [n8n.manuellerchner.de](https://n8n.manuellerchner.de) | `http://localhost:5678` |
-
-## Usage
-
-```bash
-# One-time Pi setup
-python3 scripts/bootstrap.py
-
-# Stop managed PM2 and Docker Compose apps (leaves Caddy and networking running)
-python3 deploy.py stop
-
-# Pull and build every app without starting services, then start them in apps.yaml order
-python3 deploy.py build
-python3 deploy.py start
-
-# Validate apps.yaml
-python3 scripts/lint.py
-
-# Check required runtime env/data files from apps.yaml
-python3 scripts/check_runtime_files.py
-
-# Regenerate Caddyfile
-python3 scripts/gen_caddyfile.py
-
-# Regenerate Readme
-python3 scripts/gen_readme.py
-```

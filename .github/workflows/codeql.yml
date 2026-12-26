@@ -10,7 +10,7 @@ on:
 
 jobs:
   analyze:
-    name: Analyze (Python)
+    name: Analyze (Actions)
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -24,10 +24,7 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
-          languages: python
-
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v4
+          languages: actions
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4

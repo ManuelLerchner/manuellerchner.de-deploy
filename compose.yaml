@@ -1,0 +1,94 @@
+name: deploy
+
+include:
+  - monitoring/compose.yaml
+
+x-app: &app
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  website:
+    <<: *app
+    image: ghcr.io/manuellerchner/manuellerchner.de:latest
+    ports: ["127.0.0.1:8001:80"]
+  pathfinder:
+    <<: *app
+    image: ghcr.io/manuellerchner/pathfinder-website:latest
+    ports: ["127.0.0.1:8002:80"]
+  lambdacalculus:
+    <<: *app
+    image: ghcr.io/manuellerchner/lambda-calculus-website:latest
+    ports: ["127.0.0.1:8003:80"]
+  monopoly:
+    <<: *app
+    image: ghcr.io/manuellerchner/monopoly-smart-bank:latest
+    ports: ["127.0.0.1:8004:80"]
+  minecraft-bot:
+    <<: *app
+    image: ghcr.io/manuellerchner/minecraft-bot-website:latest
+    ports: ["127.0.0.1:8005:80"]
+  taskplanner:
+    <<: *app
+    image: ghcr.io/manuellerchner/task-planner:latest
+    ports: ["127.0.0.1:8006:80"]
+  mocktrading:
+    <<: *app
+    image: ghcr.io/manuellerchner/mock-trading:latest
+    ports: ["127.0.0.1:8007:80"]
+  expensetracker:
+    <<: *app
+    image: ghcr.io/manuellerchner/expense-tracker:latest
+    ports: ["127.0.0.1:8008:80"]
+  tile-planner:
+    <<: *app
+    image: ghcr.io/manuellerchner/tile-planner:latest
+    ports: ["127.0.0.1:8009:80"]
+  algoexplorer:
+    <<: *app
+    image: ghcr.io/manuellerchner/algorithm-explorer:latest
+    ports: ["127.0.0.1:8010:80"]
+  compiler-playground:
+    <<: *app
+    image: ghcr.io/manuellerchner/compiler-playground:latest
+    ports: ["127.0.0.1:8011:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+
+  backend:
+    <<: *app
+    image: ghcr.io/manuellerchner/manuel-lerchner-backend-server:latest
+    # MariaDB runs on the Pi itself and only accepts this user from localhost.
+    network_mode: host
+    volumes:
+      - ${SECRETS_DIR:?set by update.sh}/backend.env:/app/dotenv/.env:ro
+
+  pi-controller:
+    <<: *app
+    image: ghcr.io/manuellerchner/pi-controller-website:latest
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      HTTP_PORT: 3000
+    volumes:
+      - ${SECRETS_DIR:?set by update.sh}/pi-controller.env:/app/config/config.env:ro
+      # /sys/class/gpio/gpioN is a symlink into the SoC device tree, so both must be writable.
+      - /sys/class/gpio:/sys/class/gpio
+      - /sys/devices/platform/soc:/sys/devices/platform/soc
+
+  restaurantapp:
+    <<: *app
+    image: ghcr.io/manuellerchner/restaurantapp:latest
+    ports: ["127.0.0.1:3019:3019"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:+UseSerialGC # the Pi has 4 GB for everything
+    volumes:
+      - /srv/data/restaurantapp:/data
+
+  dyndns:
+    <<: *app
+    image: ghcr.io/manuellerchner/deinserverhost-dyndns-handler:latest
+    volumes:
+      - ${SECRETS_DIR:?set by update.sh}/dyndns.env:/app/config/.env:ro

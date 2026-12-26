@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: secrets/.*\.env$
+    age: age19u4sqsxvdjavs4j9sak3kn9eagw2cfgmxscvsz098cmuyrftgdvqapumaq

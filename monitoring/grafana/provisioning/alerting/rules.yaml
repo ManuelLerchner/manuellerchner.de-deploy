@@ -1,0 +1,103 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: raspberrypi
+    folder: Raspberry Pi
+    interval: 1m
+    rules:
+      - uid: site-down
+        title: Site down
+        condition: threshold
+        for: 5m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "{{ $labels.site }} is not answering"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "probe_success"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: lt, params: [1]}}]}
+      - uid: disk-full
+        title: Disk almost full
+        condition: threshold
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Disk is more than 85% full"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [85]}}]}
+      - uid: memory-high
+        title: Memory almost full
+        condition: threshold
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "More than 90% of memory is in use"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [90]}}]}
+      - uid: temperature-high
+        title: Pi too hot
+        condition: threshold
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "The CPU is above 80 °C and throttling"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "max(node_thermal_zone_temp)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [80]}}]}
+      - uid: update-failed
+        title: Update failed
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "deploy-update.service failed, see journalctl -u deploy-update"
+        data:
+          - refId: value
+            datasourceUid: loki
+            relativeTimeRange: {from: 900, to: 0}
+            model: {queryType: instant, refId: value, instant: true, expr: "sum(count_over_time({project=\"host\", service_name=\"init.scope\"} |~ \"Failed to start .*Update containers\" [15m])) or vector(0)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: relay-without-gpio
+        title: Door relay has no GPIO access
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "pi-controller fell back to its simulated relay, so the door does not open"
+        data:
+          - refId: value
+            datasourceUid: loki
+            relativeTimeRange: {from: 900, to: 0}
+            model: {queryType: instant, refId: value, instant: true, expr: "sum(count_over_time({service_name=\"pi-controller\"} |= \"on PC\" [15m])) or vector(0)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}

@@ -1,0 +1,67 @@
+x-app: &app
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  alloy:
+    <<: *app
+    image: grafana/alloy:v1.23.0
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    hostname: raspberrypi
+    extra_hosts: ["host.docker.internal:host-gateway"] # backend uses the host network
+    mem_limit: 384m
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+
+  loki:
+    <<: *app
+    image: grafana/loki:3.7.11
+    command: -config.file=/etc/loki/loki.yaml
+    mem_limit: 512m
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+
+  prometheus:
+    <<: *app
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=2GB
+      - --web.enable-remote-write-receiver # Alloy pushes the metrics
+    mem_limit: 384m
+    volumes:
+      - prometheus_data:/prometheus
+
+  grafana:
+    <<: *app
+    image: grafana/grafana:13.4.1
+    ports: ["127.0.0.1:3030:3000"]
+    mem_limit: 512m
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.manuellerchner.de
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    env_file: ["${SECRETS_DIR:?set by update.sh}/grafana.env"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  alloy_data:
+  loki_data:
+  prometheus_data:
+  grafana_data:

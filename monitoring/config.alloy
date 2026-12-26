@@ -1,0 +1,162 @@
+// ── Logs ─────────────────────────────────────────────────────────────────────
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "project"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.write.local.receiver]
+}
+
+// Everything outside Docker: Caddy, the update timer, the kernel, ...
+discovery.relabel "journal" {
+  targets = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "service_name"
+  }
+}
+
+loki.source.journal "host" {
+  forward_to    = [loki.write.local.receiver]
+  relabel_rules = discovery.relabel.journal.rules
+  labels        = {project = "host"}
+}
+
+// ── Metrics ──────────────────────────────────────────────────────────────────
+
+prometheus.remote_write "local" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}
+
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/host/root"
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  forward_to      = [prometheus.remote_write.local.receiver]
+  scrape_interval = "30s"
+}
+
+prometheus.exporter.blackbox "sites" {
+  config = "{ modules: { http_2xx: { prober: http, timeout: 10s, http: { preferred_ip_protocol: ip4 } } } }"
+
+  target {
+    name    = "website"
+    address = "http://website"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "pathfinder"
+    address = "http://pathfinder"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "lambdacalculus"
+    address = "http://lambdacalculus"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "monopoly"
+    address = "http://monopoly"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "minecraft-bot"
+    address = "http://minecraft-bot"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "taskplanner"
+    address = "http://taskplanner"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "mocktrading"
+    address = "http://mocktrading"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "expensetracker"
+    address = "http://expensetracker"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "tile-planner"
+    address = "http://tile-planner"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "algoexplorer"
+    address = "http://algoexplorer"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "compiler-playground"
+    address = "http://compiler-playground:8080"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "backend"
+    address = "http://host.docker.internal:4000"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "pi-controller"
+    address = "http://pi-controller:3000"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "restaurantapp"
+    address = "http://restaurantapp:3019"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "panic"
+    address = "https://panic.manuellerchner.de"
+    module  = "http_2xx"
+  }
+}
+
+discovery.relabel "sites" {
+  targets = prometheus.exporter.blackbox.sites.targets
+
+  rule {
+    source_labels = ["job"]
+    regex         = "integrations/blackbox/(.*)"
+    target_label  = "site"
+  }
+}
+
+prometheus.scrape "sites" {
+  targets         = discovery.relabel.sites.output
+  forward_to      = [prometheus.remote_write.local.receiver]
+  scrape_interval = "60s"
+}

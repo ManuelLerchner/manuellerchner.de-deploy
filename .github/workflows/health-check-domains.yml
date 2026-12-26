@@ -16,13 +16,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt --quiet
-
       - name: Check secret is present (Cloudflare bypass)
         run: |
           if [ -z "${DOMAIN_HEALTH_CHECK_SECRET:-}" ]; then
@@ -31,40 +24,11 @@ jobs:
           fi
           echo "DOMAIN_HEALTH_CHECK_SECRET is set (length ${#DOMAIN_HEALTH_CHECK_SECRET} characters)"
 
-      - name: Build domain list from apps.yaml
+      - name: Build domain list from Caddyfile
         run: |
-          python3 - <<'PY'
-          import yaml
-
-          with open("apps.yaml", "r", encoding="utf-8") as f:
-              config = yaml.safe_load(f) or {}
-
-          domains = []
-
-          for app in config.get("apps", []):
-              domain = app.get("domain")
-              if domain:
-                  domains.append(domain.strip())
-
-          for redirect in config.get("redirects", []):
-              domain = redirect.get("from")
-              if domain:
-                  domains.append(domain.strip())
-
-          for passthrough in config.get("passthrough", []):
-              # Internal TLS passthrough entries are not publicly reachable
-              # with a trusted certificate from GitHub-hosted runners.
-              if passthrough.get("tls") == "internal":
-                  continue
-              domain = passthrough.get("domain")
-              if domain:
-                  domains.append(domain.strip())
-
-          unique_domains = sorted(set(d for d in domains if d))
-          with open("domains.txt", "w", encoding="utf-8") as f:
-              f.write("\n".join(unique_domains) + "\n")
-          print(f"Checking {len(unique_domains)} domains")
-          PY
+          sed -n 's/^\([a-z0-9.-]*\.de\) {$/\1/p' Caddyfile | sort -u > domains.txt
+          test -s domains.txt
+          cat domains.txt
 
       # Requires final HTTP status 2xx after redirects (so 403/502/503 fail).
       # continue-on-error allows TLS expiry step to run even when HTTP fails.
