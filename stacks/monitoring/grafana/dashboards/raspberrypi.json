@@ -352,7 +352,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=~\"$service\"} |~ \"(?i)(error|exception|fatal|panic:)\"",
+          "expr": "{service_name=~\"$service\"} |~ \"(?i)(error|exception|fatal|panic:)\" !~ \"(?i)(level|lvl)\\\"?[=:]\\\"?(info|debug)\"",
           "legendFormat": ""
         }
       ],
