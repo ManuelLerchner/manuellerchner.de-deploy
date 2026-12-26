@@ -26,6 +26,9 @@ remove_old_secrets() {
 }
 
 update_stack() {
+  # Compose does not notice changes inside mounted files, only a changed label.
+  CONFIG_VERSION="$(git rev-parse "HEAD:${1%/}")"
+  export CONFIG_VERSION
   docker compose --project-directory "$1" pull --quiet &&
     docker compose --project-directory "$1" up --detach --remove-orphans
 }

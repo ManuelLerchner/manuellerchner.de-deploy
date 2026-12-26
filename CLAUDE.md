@@ -12,7 +12,7 @@ Runs all apps under `manuellerchner.de` on a Raspberry Pi with Docker Compose. S
 Validate:
 
 ```bash
-touch /tmp/grafana.env && for s in stacks/*/; do SECRETS_DIR=/tmp docker compose --project-directory "$s" config --quiet; done
+for f in secrets/*.env; do touch "/tmp/$(basename "$f")"; done; for s in stacks/*/; do SECRETS_DIR=/tmp docker compose --project-directory "$s" config --quiet; done
 shellcheck update.sh
 actionlint
 ```

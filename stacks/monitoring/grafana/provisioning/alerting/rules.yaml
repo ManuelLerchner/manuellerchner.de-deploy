@@ -101,3 +101,83 @@ groups:
           - refId: threshold
             datasourceUid: __expr__
             model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: disk-filling
+        title: Disk full within 3 days
+        condition: threshold
+        for: 1h
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "At the current rate the disk is full within 3 days"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "predict_linear(node_filesystem_avail_bytes{mountpoint=\"/\"}[1d], 3 * 86400) and node_filesystem_avail_bytes{mountpoint=\"/\"} offset 1d"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: lt, params: [0]}}]}
+      - uid: swapping
+        title: Pi is swapping heavily
+        condition: threshold
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Memory is too small for what is running, so everything is slow"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "rate(node_vmstat_pswpin[5m])"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [500]}}]}
+      - uid: out-of-memory
+        title: Out of memory
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "The kernel killed a process because memory ran out"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "increase(node_vmstat_oom_kill[15m])"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: low-voltage
+        title: Power supply too weak
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "The Pi reports low voltage: check the power supply and cable"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "max(max_over_time(node_hwmon_in_lcrit_alarm_volts{chip=\"soc:firmware_raspberrypi_hwmon\"}[5m]))"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: rebooted
+        title: Pi restarted
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "The Pi started less than 10 minutes ago"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "node_time_seconds - node_boot_time_seconds"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: lt, params: [600]}}]}

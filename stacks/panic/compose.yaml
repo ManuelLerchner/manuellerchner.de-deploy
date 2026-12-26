@@ -26,6 +26,7 @@ services:
   edge:
     <<: *app
     image: nginx:1.27-alpine
+    labels: {config: "${CONFIG_VERSION:-}"} # recreates the container when a mounted file changes
     ports: ["127.0.0.1:18080:8080"]
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro

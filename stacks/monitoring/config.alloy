@@ -160,3 +160,43 @@ prometheus.scrape "sites" {
   forward_to      = [prometheus.remote_write.local.receiver]
   scrape_interval = "60s"
 }
+
+prometheus.exporter.cadvisor "containers" {
+  docker_only                  = true
+  store_container_labels       = false
+  allowlisted_container_labels = ["com.docker.compose.project"]
+  enabled_metrics              = ["cpu", "memory", "oom_event"]
+}
+
+prometheus.scrape "containers" {
+  targets         = prometheus.exporter.cadvisor.containers.targets
+  forward_to      = [prometheus.remote_write.local.receiver]
+  scrape_interval = "60s"
+}
+
+prometheus.scrape "pihole" {
+  targets         = [{__address__ = "pihole-exporter:9617"}]
+  forward_to      = [prometheus.remote_write.local.receiver]
+  scrape_interval = "60s"
+}
+
+// ── Heartbeat ────────────────────────────────────────────────────────────────
+
+// Grafana cannot report that the Pi is down, so healthchecks.io sends an email
+// when these requests stop. The URL is secret, so nothing is stored.
+prometheus.exporter.blackbox "heartbeat" {
+  config = "{ modules: { http_2xx: { prober: http, timeout: 10s, http: { preferred_ip_protocol: ip4 } } } }"
+
+  target {
+    name    = "healthchecks"
+    address = sys.env("HEALTHCHECK_URL")
+    module  = "http_2xx"
+  }
+}
+
+prometheus.scrape "heartbeat" {
+  targets         = prometheus.exporter.blackbox.heartbeat.targets
+  forward_to      = []
+  scrape_interval = "5m"
+  scrape_timeout  = "15s"
+}
