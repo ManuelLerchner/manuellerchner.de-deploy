@@ -1,7 +1,4 @@
-name: deploy
-
-include:
-  - monitoring/compose.yaml
+name: apps
 
 x-app: &app
   restart: unless-stopped

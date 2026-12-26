@@ -64,7 +64,6 @@ grafana.manuellerchner.de {
 	reverse_proxy localhost:3030
 }
 
-# Separate Compose project, started by update.sh
 panic.manuellerchner.de {
 	reverse_proxy localhost:18080
 }

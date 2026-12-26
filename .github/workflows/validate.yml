@@ -13,10 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Compose file
+      - name: Compose files
         run: |
           touch /tmp/grafana.env
-          SECRETS_DIR=/tmp docker compose config --quiet
+          for stack in stacks/*/; do
+            SECRETS_DIR=/tmp docker compose --project-directory "$stack" config --quiet
+          done
       - name: Caddyfile
         run: docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: Shell scripts
