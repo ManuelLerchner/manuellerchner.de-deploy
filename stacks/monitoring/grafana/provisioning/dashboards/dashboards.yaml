@@ -3,3 +3,4 @@ providers:
   - name: raspberrypi
     options:
       path: /etc/grafana/dashboards
+      foldersFromFilesStructure: true

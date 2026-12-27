@@ -58,10 +58,22 @@ services:
   backend:
     <<: *app
     image: ghcr.io/manuellerchner/manuel-lerchner-backend-server:latest
-    # MariaDB runs on the Pi itself and only accepts this user from localhost.
-    network_mode: host
+    ports: ["127.0.0.1:4000:4000"]
+    environment:
+      DB_HOST: mariadb # wins over the env file
     volumes:
       - ${SECRETS_DIR:?set by update.sh}/backend.env:/app/dotenv/.env:ro
+
+  mariadb:
+    <<: *app
+    image: mariadb:11.8
+    mem_limit: 256m
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    env_file: ["${SECRETS_DIR:?set by update.sh}/mariadb.env"] # same user as in backend.env
+    volumes:
+      - ./mariadb/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - mariadb_data:/var/lib/mysql
 
   pi-controller:
     <<: *app
@@ -89,3 +101,6 @@ services:
     image: ghcr.io/manuellerchner/deinserverhost-dyndns-handler:latest
     volumes:
       - ${SECRETS_DIR:?set by update.sh}/dyndns.env:/app/config/.env:ro
+
+volumes:
+  mariadb_data:

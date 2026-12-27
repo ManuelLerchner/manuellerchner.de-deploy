@@ -14,6 +14,7 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 | `stacks/` | One folder per Compose project; `update.sh` starts all of them |
 | `stacks/apps/` | All single-container apps and their local ports |
 | `stacks/monitoring/` | Grafana, Loki, Prometheus, Alloy: logs, dashboard, alerts |
+| `stacks/garmin/` | Garmin Connect data in InfluxDB, shown in Grafana |
 | `stacks/panic/` | PanicAtTheConsole |
 | `Caddyfile` | Domain → port |
 | `secrets/*.env` | Env files, encrypted with SOPS |
@@ -34,6 +35,8 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 **Pi-hole numbers in Grafana:** `secrets/pihole.env` holds an app password, created in Pi-hole under Settings > Web interface / API.
 
+**Log in to Garmin again:** `docker compose --project-directory /srv/deploy/stacks/garmin run --rm fetcher` on the Pi, and enter the login when asked. The token is stored in `/srv/data/garmin`.
+
 **Deploy now:** `sudo systemctl start deploy-update` on the Pi. Logs: `journalctl -u deploy-update`.
 
 ## Setup on the Pi
@@ -43,7 +46,7 @@ Needs Docker with the Compose plugin, Caddy, and [SOPS](https://github.com/getso
 Copy the age private key to `~/.config/sops/age/keys.txt` (mode 600), then:
 
 ```bash
-sudo install -d -o pi -g pi /srv/deploy /srv/data /srv/data/restaurantapp
+sudo install -d -o pi -g pi /srv/deploy /srv/data /srv/data/restaurantapp /srv/data/garmin
 sudo install -d -o pi -g pi -m 700 /srv/secrets
 git clone https://github.com/ManuelLerchner/manuellerchner.de-deploy.git /srv/deploy
 
