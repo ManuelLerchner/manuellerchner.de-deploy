@@ -574,12 +574,325 @@
       }
     },
     {
+      "id": 30,
+      "type": "timeseries",
+      "title": "VO2 max",
+      "description": "Estimated after each run. The lines average 10 runs. Each watch has its own formula, so do not compare the two directly.",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT \"v\" FROM (SELECT \"vO2MaxValue\" AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter AND \"Device\" = 'Samsung Health' AND \"vO2MaxValue\" > 0)",
+          "resultFormat": "time_series",
+          "alias": "Samsung"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(\"v\",10) FROM (SELECT \"vO2MaxValue\" AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter AND \"Device\" = 'Samsung Health' AND \"vO2MaxValue\" > 0)",
+          "resultFormat": "time_series",
+          "alias": "Samsung average"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT \"v\" FROM (SELECT \"vO2MaxValue\" AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter AND \"Device\" !~ /Samsung/ AND \"vO2MaxValue\" > 0 )",
+          "resultFormat": "time_series",
+          "alias": "Garmin"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(\"v\",10) FROM (SELECT \"vO2MaxValue\" AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter AND \"Device\" !~ /Samsung/ AND \"vO2MaxValue\" > 0 )",
+          "resultFormat": "time_series",
+          "alias": "Garmin average"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samsung"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 5
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samsung average"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garmin"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 5
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garmin average"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Best pace by distance",
+      "description": "Fastest average pace of a whole run in each 13 weeks. Lower is faster.",
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT min(\"v\") FROM (SELECT \"movingDuration\"/\"distance\"*1000 AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" >= 1950 AND \"distance\" < 4000 AND \"averageSpeed\" > 1.67 AND $timeFilter) WHERE $timeFilter GROUP BY time(91d) fill(none)",
+          "resultFormat": "time_series",
+          "alias": "2 to 4 km"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT min(\"v\") FROM (SELECT \"movingDuration\"/\"distance\"*1000 AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" >= 4000 AND \"distance\" < 7000 AND \"averageSpeed\" > 1.67 AND $timeFilter) WHERE $timeFilter GROUP BY time(91d) fill(none)",
+          "resultFormat": "time_series",
+          "alias": "4 to 7 km"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT min(\"v\") FROM (SELECT \"movingDuration\"/\"distance\"*1000 AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" >= 7000 AND \"distance\" < 100000 AND \"averageSpeed\" > 1.67 AND $timeFilter) WHERE $timeFilter GROUP BY time(91d) fill(none)",
+          "resultFormat": "time_series",
+          "alias": "Over 7 km"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dthms",
+          "custom": {
+            "lineWidth": 3,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2 to 4 km"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4 to 7 km"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Over 7 km"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
       "id": 10,
       "type": "row",
       "title": "Training",
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 23,
         "w": 24,
         "h": 1
       },
@@ -593,7 +906,7 @@
       "description": "",
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 24,
         "w": 16,
         "h": 9
       },
@@ -703,7 +1016,7 @@
       "description": "",
       "gridPos": {
         "x": 16,
-        "y": 15,
+        "y": 24,
         "w": 8,
         "h": 9
       },
@@ -813,7 +1126,7 @@
       "description": "All activities with heart rate: minutes, weighted by how hard the heart worked. Form is fitness minus fatigue. Above zero you are rested, far below you are tired.",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 33,
         "w": 12,
         "h": 9
       },
@@ -936,7 +1249,7 @@
       "description": "Share of running time. Blue and green are easy, orange and red are hard. All runs use the current Garmin zones.",
       "gridPos": {
         "x": 12,
-        "y": 24,
+        "y": 33,
         "w": 12,
         "h": 9
       },
@@ -1170,12 +1483,238 @@
       ]
     },
     {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Distance per week",
+      "description": "Weeks start on Monday",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT sum(\"distance\")/1000 FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" > 0 AND $timeFilter GROUP BY time(7d,4d) fill(0) tz('Europe/Berlin')",
+          "resultFormat": "time_series",
+          "alias": "Week"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(sum(\"distance\"),4)/1000 FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" > 0 AND $timeFilter GROUP BY time(7d,4d) fill(0) tz('Europe/Berlin')",
+          "resultFormat": "time_series",
+          "alias": "Average of 4 weeks"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: km",
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Week"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 60
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Average of 4 weeks"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "type": "barchart",
+      "title": "Longest run per month",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT \"distance\"/1000 AS \"Distance\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" > 0 AND $timeFilter",
+          "resultFormat": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Distance"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "suffix: km"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "xTickLabelSpacing": 100,
+        "showValue": "never"
+      },
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "timeField": "Time",
+            "outputFormat": "YYYY-MM",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Distance": {
+                "aggregations": [
+                  "max"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Distance (max)": "Distance"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": 15,
       "type": "row",
       "title": "Habits and form",
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 51,
         "w": 24,
         "h": 1
       },
@@ -1189,7 +1728,7 @@
       "description": "Steps per minute. Faster runs have a higher step rate. The lines average 10 runs (Samsung) or 10 running days (Garmin). Garmin leaves out standing and walking breaks, so do not compare the two watches directly.",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 52,
         "w": 12,
         "h": 9
       },
@@ -1389,7 +1928,7 @@
       "description": "Breaks of more than 30 days are cut off",
       "gridPos": {
         "x": 12,
-        "y": 34,
+        "y": 52,
         "w": 12,
         "h": 9
       },
@@ -1511,7 +2050,7 @@
       "description": "One point per run",
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 61,
         "w": 12,
         "h": 9
       },
@@ -1602,7 +2141,7 @@
       "description": "",
       "gridPos": {
         "x": 12,
-        "y": 43,
+        "y": 61,
         "w": 12,
         "h": 9
       },
@@ -1665,6 +2204,311 @@
           "options": {
             "timeField": "Time",
             "outputFormat": "E ddd",
+            "useTimezone": true
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Time": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Runs": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Runs (count)": "Runs"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "type": "timeseries",
+      "title": "Stride length",
+      "description": "Metres per step. You get faster by taking longer steps, more steps, or both. The lines average 10 runs (Samsung) or 10 running days (Garmin).",
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT \"v\" FROM (SELECT \"averageSpeed\"*60/\"averageRunCadence\" AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" >= 3000 AND \"averageSpeed\" > 1.67 AND $timeFilter AND \"averageRunCadence\" >= 120)",
+          "resultFormat": "time_series",
+          "alias": "Samsung"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(\"v\",10) FROM (SELECT \"averageSpeed\"*60/\"averageRunCadence\" AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" >= 3000 AND \"averageSpeed\" > 1.67 AND $timeFilter AND \"averageRunCadence\" >= 120)",
+          "resultFormat": "time_series",
+          "alias": "Samsung average"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT \"v\" FROM (SELECT mean(\"Step_Length\")/1000 AS \"v\" FROM \"ActivityGPS\" WHERE \"Step_Length\" > 0 AND \"Cadence\" > 60 AND \"ActivitySelector\" =~ /running/ AND $timeFilter GROUP BY time(1d) fill(none))",
+          "resultFormat": "time_series",
+          "alias": "Garmin"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(\"v\",10) FROM (SELECT mean(\"Step_Length\")/1000 AS \"v\" FROM \"ActivityGPS\" WHERE \"Step_Length\" > 0 AND \"Cadence\" > 60 AND \"ActivitySelector\" =~ /running/ AND $timeFilter GROUP BY time(1d) fill(none))",
+          "resultFormat": "time_series",
+          "alias": "Garmin average"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m",
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samsung"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 5
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samsung average"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garmin"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 5
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garmin average"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 35,
+      "type": "barchart",
+      "title": "Runs by time of day",
+      "description": "Start hour in your local time zone. Runs in other time zones are converted. Hours without a run are left out.",
+      "gridPos": {
+        "x": 12,
+        "y": 70,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT \"distance\"/1000 AS \"Runs\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" > 0 AND $timeFilter",
+          "resultFormat": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Runs"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "xTickLabelSpacing": 100,
+        "showValue": "always"
+      },
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "timeField": "Time",
+            "outputFormat": "HH[:00]",
             "useTimezone": true
           }
         },
