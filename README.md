@@ -70,28 +70,6 @@ swap-priority = 100
 
 The memory limits and the memory graph per container need `cgroup_enable=memory cgroup_memory=1` at the end of the line in `/boot/cmdline.txt` (`/boot/firmware/cmdline.txt` on newer systems) and a reboot.
 
-### Moving from PM2
-
-Do this once, after all images exist, and then follow the setup above:
-
-```bash
-sudo systemctl disable --now pm2-pi dyndns     # frees the ports and closes the databases
-sudo install -d -o pi -g pi /srv/data /srv/data/restaurantapp
-cp /srv/apps/RestaurantApp/src/main/resources/restaurantDatabase.h2.mv.db /srv/data/restaurantapp/
-sudo rm -rf /srv/deploy                        # the setup clones it again
-```
-
-To go back: stop the timer, `docker compose down` in each folder of `stacks/`, `git checkout 7297e9b`, `sudo caddy reload --config /srv/deploy/Caddyfile`, `sudo systemctl enable --now pm2-pi dyndns`.
-
-Once everything works, remove PM2 and the old checkouts:
-
-```bash
-pm2 kill && npm rm -g pm2
-sudo rm /etc/systemd/system/pm2-pi.service /etc/systemd/system/dyndns.service
-sudo systemctl daemon-reload
-rm -rf ~/.pm2 /srv/apps    # includes the old env files and the old RestaurantApp database
-```
-
 ## Security
 
 This repo is public. `secrets/` is only as safe as the age private key, and old versions stay in the git history: if the key leaks, change every secret. The credentials in `stacks/panic/` are deliberately public demo values.
