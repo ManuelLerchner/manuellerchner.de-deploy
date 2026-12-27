@@ -19,6 +19,7 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 | `Caddyfile` | Domain → port |
 | `secrets/*.env` | Env files, encrypted with SOPS |
 | `update.sh`, `systemd/` | Applies all of the above on the Pi |
+| `backup.sh` | Saves all data to Backblaze B2 every night |
 | `.github/workflows/build-image.yml` | Shared image build, called by every app repo |
 
 ## Common tasks
@@ -55,7 +56,7 @@ echo 'pi ALL=(ALL) NOPASSWD: /usr/bin/caddy reload *' | sudo tee /etc/sudoers.d/
 
 sudo cp /srv/deploy/systemd/* /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now deploy-update.timer
+sudo systemctl enable --now deploy-update.timer backup.timer
 ```
 
 Only one Caddy service may run, otherwise a reload reaches just one of them: `sudo systemctl disable --now caddy-api`.
@@ -91,6 +92,35 @@ sudo rm /etc/systemd/system/pm2-pi.service /etc/systemd/system/dyndns.service
 sudo systemctl daemon-reload
 rm -rf ~/.pm2 /srv/apps    # includes the old env files and the old RestaurantApp database
 ```
+
+## Backups
+
+`backup.sh` exports every database each night at 3:00 and uploads them encrypted with [restic](https://restic.net). `secrets/backup.env` holds the bucket, its key and the backup password, so **a restore needs the age private key**. Keep a copy of it outside the Pi. Metrics, logs and Panic's AI model are not saved.
+
+**Back up now:** `sudo systemctl start backup` on the Pi. Logs: `journalctl -u backup`.
+
+**Restore**, from any computer with Docker, SOPS and the age key:
+
+```bash
+sops decrypt secrets/backup.env > /tmp/backup.env
+docker run --rm --env-file /tmp/backup.env -v "$PWD/restore:/out" restic/restic restore latest --target /out
+rm /tmp/backup.env
+```
+
+On a new Pi, copy `restaurantapp`, `garmin` and `backup` from `restore/backup/` to `/srv/data/` before the first deploy. Then, with the containers running:
+
+```bash
+cd restore/backup
+docker exec -i apps-mariadb-1 sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" mariadb --user="$MARIADB_USER" "$MARIADB_DATABASE"' < mariadb.sql
+docker exec -i panic-at-the-console-postgres-1 psql --username=devops postgres < panic.sql
+
+docker cp influxdb garmin-influxdb-1:/tmp/restore
+docker exec --user 0 garmin-influxdb-1 chown -R influxdb /tmp/restore
+docker exec garmin-influxdb-1 influx -execute 'DROP DATABASE GarminStats'
+docker exec garmin-influxdb-1 influxd restore -portable /tmp/restore
+```
+
+`grafana.db` belongs in the `monitoring_grafana_data` volume and the two `pihole` files in `/etc/pihole` (`pihole-gravity.db` as `gravity.db`). Stop each program before replacing its file.
 
 ## Security
 

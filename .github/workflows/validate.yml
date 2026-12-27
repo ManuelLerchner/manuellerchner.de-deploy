@@ -22,7 +22,7 @@ jobs:
       - name: Caddyfile
         run: docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: Shell scripts
-        run: shellcheck update.sh
+        run: shellcheck update.sh backup.sh
       - name: Every secret is encrypted
         run: |
           for f in secrets/*.env; do
