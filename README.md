@@ -22,7 +22,7 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 ## Common tasks
 
-**Add an app:** add a `Dockerfile` and a `publish-image.yml` to its repo (copy from any other app), then a service in `stacks/apps/compose.yaml`, a domain in `Caddyfile`, and a probe in `stacks/monitoring/config.alloy`. An app with several containers gets its own folder in `stacks/` instead. New GHCR packages start private: set them to public once.
+**Add an app:** add a `Dockerfile` and a `publish-image.yml` to its repo (copy from any other app), then a service in `stacks/apps/compose.yaml`, a domain in `Caddyfile`, and an internal and a public probe in `stacks/monitoring/config.alloy`. An app with several containers gets its own folder in `stacks/` instead. New GHCR packages start private: set them to public once.
 
 **Roll back an app:** replace `latest` in the app's `compose.yaml` with an older tag such as `sha-1a2b3c4`, and push.
 

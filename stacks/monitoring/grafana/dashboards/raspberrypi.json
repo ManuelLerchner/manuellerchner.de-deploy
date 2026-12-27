@@ -60,7 +60,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "probe_success",
+          "expr": "min by (site) (probe_success)",
           "legendFormat": "{{site}}",
           "instant": true
         }
@@ -103,7 +103,8 @@
       "options": {
         "colorMode": "background",
         "graphMode": "none"
-      }
+      },
+      "description": "DOWN if the app itself or its public address does not answer"
     },
     {
       "id": 2,
@@ -300,11 +301,11 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Response time",
+      "title": "Response time of the apps",
       "gridPos": {
         "x": 0,
         "y": 11,
-        "w": 12,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -314,7 +315,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "probe_duration_seconds",
+          "expr": "probe_duration_seconds{probe=\"internal\"}",
           "legendFormat": "{{site}}"
         }
       ],
@@ -323,16 +324,46 @@
           "unit": "s"
         }
       },
-      "options": {}
+      "options": {},
+      "description": "Measured inside Docker, without Cloudflare and Caddy"
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Response time of the public addresses",
+      "gridPos": {
+        "x": 8,
+        "y": 11,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "probe_duration_seconds{probe=\"public\"}",
+          "legendFormat": "{{site}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "options": {},
+      "description": "Measured from the Pi through DNS, Cloudflare and Caddy"
     },
     {
       "id": 7,
       "type": "timeseries",
       "title": "Log lines per second",
       "gridPos": {
-        "x": 12,
+        "x": 16,
         "y": 11,
-        "w": 12,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -436,7 +467,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sort(100 * avg_over_time(probe_success[7d]))",
+          "expr": "sort(100 * min by (site) (avg_over_time(probe_success[7d])))",
           "legendFormat": "{{site}}",
           "instant": true
         }
