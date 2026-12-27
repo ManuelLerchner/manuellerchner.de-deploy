@@ -26,6 +26,13 @@
 	@probe header User-Agent "Blackbox Exporter/*"
 	log_skip @probe
 	log_append country {header.Cf-Ipcountry}
+	# Browsers send this header when somebody opens a page. Most scanners do not.
+	@page_view {
+		method GET
+		header Sec-Fetch-Dest document
+		not header_regexp User-Agent (?i)bot|crawl|spider|headless|preview
+	}
+	log_append @page_view page_view yes
 }
 
 # Container ports are defined in compose.yaml.
