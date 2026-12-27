@@ -28,6 +28,9 @@ services:
     image: nginx:1.27-alpine
     labels: {config: "${CONFIG_VERSION:-}"} # recreates the container when a mounted file changes
     ports: ["127.0.0.1:18080:8080"]
+    networks:
+      default:
+      apps: {aliases: [panic]} # monitoring probes it here
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
@@ -204,3 +207,8 @@ services:
 volumes:
   postgres_data:
   ollama_data:
+
+networks:
+  apps:
+    name: apps_default
+    external: true

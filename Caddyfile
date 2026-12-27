@@ -22,6 +22,9 @@
 
 (access_log) {
 	log
+	# Our own checks are not visitors.
+	@probe header User-Agent "Blackbox Exporter/*"
+	log_skip @probe
 	log_append country {header.Cf-Ipcountry}
 }
 

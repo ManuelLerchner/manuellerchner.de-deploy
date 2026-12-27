@@ -12,7 +12,7 @@ groups:
         noDataState: Alerting
         execErrState: Error
         annotations:
-          summary: "{{ $labels.site }} is not answering"
+          summary: "{{ $labels.site }} is not answering ({{ $labels.probe }} check)"
         data:
           - refId: value
             datasourceUid: prometheus

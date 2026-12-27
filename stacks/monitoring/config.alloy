@@ -69,6 +69,7 @@ prometheus.scrape "host" {
   scrape_interval = "30s"
 }
 
+// Each app directly, without Cloudflare and Caddy.
 prometheus.exporter.blackbox "sites" {
   config = "{ modules: { http_2xx: { prober: http, timeout: 10s, http: { preferred_ip_protocol: ip4 } } } }"
 
@@ -144,7 +145,7 @@ prometheus.exporter.blackbox "sites" {
   }
   target {
     name    = "panic"
-    address = "https://panic.manuellerchner.de"
+    address = "http://panic:8080"
     module  = "http_2xx"
   }
 }
@@ -157,10 +158,114 @@ discovery.relabel "sites" {
     regex         = "integrations/blackbox/(.*)"
     target_label  = "site"
   }
+  rule {
+    target_label = "probe"
+    replacement  = "internal"
+  }
+}
+
+// The same sites the way a visitor reaches them: DNS, Cloudflare, Caddy.
+prometheus.exporter.blackbox "public" {
+  config = "{ modules: { http_2xx: { prober: http, timeout: 10s, http: { preferred_ip_protocol: ip4 } } } }"
+
+  target {
+    name    = "website"
+    address = "https://manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "pathfinder"
+    address = "https://pathfinder.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "lambdacalculus"
+    address = "https://lambdacalculus.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "monopoly"
+    address = "https://monopoly.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "minecraft-bot"
+    address = "https://minecraft-bot.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "taskplanner"
+    address = "https://taskplanner.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "mocktrading"
+    address = "https://mocktrading.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "expensetracker"
+    address = "https://expensetracker.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "tile-planner"
+    address = "https://tile-planner.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "algoexplorer"
+    address = "https://algoexplorer.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "compiler-playground"
+    address = "https://compilers.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "backend"
+    address = "https://api.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "pi-controller"
+    address = "https://pi.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "restaurantapp"
+    address = "https://restaurantapp.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "panic"
+    address = "https://panic.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "grafana"
+    address = "https://grafana.manuellerchner.de"
+    module  = "http_2xx"
+  }
+}
+
+discovery.relabel "public" {
+  targets = prometheus.exporter.blackbox.public.targets
+
+  rule {
+    source_labels = ["job"]
+    regex         = "integrations/blackbox/(.*)"
+    target_label  = "site"
+  }
+  rule {
+    target_label = "probe"
+    replacement  = "public"
+  }
 }
 
 prometheus.scrape "sites" {
-  targets         = discovery.relabel.sites.output
+  targets         = concat(discovery.relabel.sites.output, discovery.relabel.public.output)
   forward_to      = [prometheus.remote_write.local.receiver]
   scrape_interval = "60s"
 }
