@@ -1,0 +1,38 @@
+# Copies data from Garmin Connect into InfluxDB. The dashboard is part of the
+# monitoring stack, which joins this stack's network to read the data.
+name: garmin
+
+x-app: &app
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  fetcher:
+    <<: *app
+    image: thisisarpanghosh/garmin-fetch-data:v0.6.0
+    mem_limit: 256m
+    environment:
+      INFLUXDB_HOST: influxdb
+      INFLUXDB_PORT: 8086
+      INFLUXDB_DATABASE: GarminStats
+    volumes:
+      - /srv/data/garmin:/home/appuser/.garminconnect # login token
+    depends_on: [influxdb]
+
+  influxdb:
+    <<: *app
+    image: influxdb:1.11
+    mem_limit: 384m
+    # It has no login, so it must not publish a port.
+    environment:
+      INFLUXDB_DB: GarminStats
+      INFLUXDB_DATA_INDEX_VERSION: tsi1
+      INFLUXDB_REPORTING_DISABLED: "true"
+    volumes:
+      - influxdb_data:/var/lib/influxdb
+
+volumes:
+  influxdb_data:

@@ -130,7 +130,7 @@ prometheus.exporter.blackbox "sites" {
   }
   target {
     name    = "backend"
-    address = "http://host.docker.internal:4000"
+    address = "http://backend:4000"
     module  = "http_2xx"
   }
   target {

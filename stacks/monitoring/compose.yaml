@@ -17,7 +17,6 @@ services:
     cgroup: host # to measure the other containers
     env_file: ["${SECRETS_DIR:?set by update.sh}/alloy.env"]
     networks: [default, apps]
-    extra_hosts: ["host.docker.internal:host-gateway"] # backend uses the host network
     mem_limit: 384m
     volumes:
       - ./config.alloy:/etc/alloy/config.alloy:ro
@@ -59,11 +58,13 @@ services:
     image: grafana/grafana:13.4.1
     labels: {config: "${CONFIG_VERSION:-}"} # recreates the container when a mounted file changes
     ports: ["127.0.0.1:3030:3000"]
+    networks: [default, garmin]
     mem_limit: 512m
     environment:
       GF_SERVER_ROOT_URL: https://grafana.manuellerchner.de
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL: marcusolsson-hourly-heatmap-panel # for the Garmin dashboard
     env_file: ["${SECRETS_DIR:?set by update.sh}/grafana.env"]
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -89,4 +90,7 @@ volumes:
 networks:
   apps: # to probe the apps
     name: apps_default
+    external: true
+  garmin: # to read the Garmin data
+    name: garmin_default
     external: true

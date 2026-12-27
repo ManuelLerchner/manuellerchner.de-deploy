@@ -109,6 +109,10 @@ grafana.manuellerchner.de {
 	reverse_proxy localhost:3030
 }
 
+garmin.manuellerchner.de {
+	redir https://grafana.manuellerchner.de/d/feiibsx498gsgb
+}
+
 panic.manuellerchner.de {
 	import access_log
 	reverse_proxy localhost:18080
