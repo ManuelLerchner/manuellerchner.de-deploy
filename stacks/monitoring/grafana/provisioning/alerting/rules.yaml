@@ -229,3 +229,118 @@ groups:
           - refId: threshold
             datasourceUid: __expr__
             model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+  - orgId: 1
+    name: garmin
+    folder: Garmin
+    interval: 10m
+    rules:
+      # Both 7-day averages have to be off by half a standard deviation from the 60-day average.
+      - uid: garmin-recovery
+        title: Recovery is low
+        condition: result
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {topic: garmin}
+        annotations:
+          summary: "HRV {{ printf \"%.0f\" $values.hrv7.Value }} ms (usually {{ printf \"%.0f\" $values.hrv60.Value }}) and resting heart rate {{ printf \"%.0f\" $values.rhr7.Value }} bpm (usually {{ printf \"%.0f\" $values.rhr60.Value }}) over the last 7 days. Consider easy days."
+        data:
+          - refId: hrv7q
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 604800, to: 0}
+            model: {refId: hrv7q, rawQuery: true, resultFormat: time_series, query: 'SELECT mean("avgOvernightHrv") FROM "SleepSummary" WHERE "sleepTimeSeconds" > 0 AND $timeFilter'}
+          - refId: hrv7
+            datasourceUid: __expr__
+            model: {refId: hrv7, type: reduce, expression: hrv7q, reducer: last}
+          - refId: hrv60q
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 5184000, to: 0}
+            model: {refId: hrv60q, rawQuery: true, resultFormat: time_series, query: 'SELECT mean("avgOvernightHrv") FROM "SleepSummary" WHERE "sleepTimeSeconds" > 0 AND $timeFilter'}
+          - refId: hrv60
+            datasourceUid: __expr__
+            model: {refId: hrv60, type: reduce, expression: hrv60q, reducer: last}
+          - refId: hrvsdq
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 5184000, to: 0}
+            model: {refId: hrvsdq, rawQuery: true, resultFormat: time_series, query: 'SELECT stddev("avgOvernightHrv") FROM "SleepSummary" WHERE "sleepTimeSeconds" > 0 AND $timeFilter'}
+          - refId: hrvsd
+            datasourceUid: __expr__
+            model: {refId: hrvsd, type: reduce, expression: hrvsdq, reducer: last}
+          - refId: rhr7q
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 604800, to: 0}
+            model: {refId: rhr7q, rawQuery: true, resultFormat: time_series, query: 'SELECT mean("restingHeartRate") FROM "SleepSummary" WHERE "sleepTimeSeconds" > 0 AND $timeFilter'}
+          - refId: rhr7
+            datasourceUid: __expr__
+            model: {refId: rhr7, type: reduce, expression: rhr7q, reducer: last}
+          - refId: rhr60q
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 5184000, to: 0}
+            model: {refId: rhr60q, rawQuery: true, resultFormat: time_series, query: 'SELECT mean("restingHeartRate") FROM "SleepSummary" WHERE "sleepTimeSeconds" > 0 AND $timeFilter'}
+          - refId: rhr60
+            datasourceUid: __expr__
+            model: {refId: rhr60, type: reduce, expression: rhr60q, reducer: last}
+          - refId: rhrsdq
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 5184000, to: 0}
+            model: {refId: rhrsdq, rawQuery: true, resultFormat: time_series, query: 'SELECT stddev("restingHeartRate") FROM "SleepSummary" WHERE "sleepTimeSeconds" > 0 AND $timeFilter'}
+          - refId: rhrsd
+            datasourceUid: __expr__
+            model: {refId: rhrsd, type: reduce, expression: rhrsdq, reducer: last}
+          - refId: nightsq
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 604800, to: 0}
+            model: {refId: nightsq, rawQuery: true, resultFormat: time_series, query: 'SELECT count("avgOvernightHrv") FROM "SleepSummary" WHERE "sleepTimeSeconds" > 0 AND $timeFilter'}
+          - refId: nights
+            datasourceUid: __expr__
+            model: {refId: nights, type: reduce, expression: nightsq, reducer: last}
+          - refId: result
+            datasourceUid: __expr__
+            model: {refId: result, type: math, expression: "$nights >= 4 && $hrv7 < $hrv60 - 0.5 * $hrvsd && $rhr7 > $rhr60 + 0.5 * $rhrsd"}
+      - uid: garmin-long-run
+        title: Run much longer than usual
+        condition: result
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {topic: garmin}
+        annotations:
+          summary: "{{ printf \"%.1f\" $values.run.Value }} km, the longest run of the 30 days before was {{ printf \"%.1f\" $values.longest.Value }} km. Take the next run easy."
+        data:
+          - refId: runq
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 86400, to: 0}
+            model: {refId: runq, rawQuery: true, resultFormat: time_series, query: 'SELECT max("distance") / 1000 FROM "ActivitySummary" WHERE "activityType" =~ /running/ AND $timeFilter'}
+          - refId: run
+            datasourceUid: __expr__
+            model: {refId: run, type: reduce, expression: runq, reducer: last}
+          - refId: longestq
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 2678400, to: 86400}
+            model: {refId: longestq, rawQuery: true, resultFormat: time_series, query: 'SELECT max("distance") / 1000 FROM "ActivitySummary" WHERE "activityType" =~ /running/ AND $timeFilter'}
+          - refId: longest
+            datasourceUid: __expr__
+            model: {refId: longest, type: reduce, expression: longestq, reducer: last}
+          - refId: result
+            datasourceUid: __expr__
+            model: {refId: result, type: math, expression: "$run > 1.1 * $longest"}
+      - uid: garmin-no-sync
+        title: No Garmin data
+        condition: result
+        for: 0s
+        noDataState: Alerting
+        execErrState: Error
+        labels: {topic: garmin}
+        annotations:
+          summary: "The watch has not synced for 48 hours, or the Garmin login expired. See docker logs garmin-fetcher-1."
+        data:
+          - refId: syncq
+            datasourceUid: garmin_influxdb
+            relativeTimeRange: {from: 172800, to: 0}
+            model: {refId: syncq, rawQuery: true, resultFormat: time_series, query: 'SELECT count("Device_Name") FROM "DeviceSync" WHERE "Device_Name" != '''' AND $timeFilter'}
+          - refId: sync
+            datasourceUid: __expr__
+            model: {refId: sync, type: reduce, expression: syncq, reducer: last}
+          - refId: result
+            datasourceUid: __expr__
+            model: {refId: result, type: math, expression: "$sync < 1"}
