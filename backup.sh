@@ -35,6 +35,27 @@ restic() {
     -v restic_cache:/root/.cache/restic -v "$work:/backup:ro" "$RESTIC_IMAGE" "$@"
 }
 
+volume_path() {
+  docker volume inspect --format '{{.Mountpoint}}' "$1"
+}
+
+# A running database can delete a file while du reads the folder. That must not stop the backup.
+database_size() {
+  size="$(du -sb "$2" 2> /dev/null | cut -f1)" || true
+  [ -z "$size" ] || echo "database_size_bytes{database=\"$1\"} $size"
+}
+
+{
+  database_size "Garmin" "$(volume_path garmin_influxdb_data)"
+  database_size "Apps (MariaDB)" "$(volume_path apps_mariadb_data)"
+  database_size "Panic (PostgreSQL)" "$(volume_path panic-at-the-console_postgres_data)"
+  database_size "Grafana" "$(volume_path monitoring_grafana_data)"
+  database_size "Metrics (Prometheus)" "$(volume_path monitoring_prometheus_data)"
+  database_size "Logs (Loki)" "$(volume_path monitoring_loki_data)"
+  database_size "Pi-hole" /etc/pihole
+  database_size "RestaurantApp" /srv/data/restaurantapp
+} | write_metrics databases
+
 # The variables belong to the containers.
 # shellcheck disable=SC2016
 docker exec apps-mariadb-1 sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" mariadb-dump --user="$MARIADB_USER" --single-transaction --no-tablespaces "$MARIADB_DATABASE"' > "$work/mariadb.sql"
@@ -45,7 +66,7 @@ docker exec garmin-influxdb-1 rm -rf /tmp/backup
 docker exec garmin-influxdb-1 influxd backup -portable -db GarminStats /tmp/backup > /dev/null 2>&1
 docker cp --quiet garmin-influxdb-1:/tmp/backup "$work/influxdb"
 
-copy_sqlite "$(docker volume inspect --format '{{.Mountpoint}}' monitoring_grafana_data)/grafana.db" "$work/grafana.db"
+copy_sqlite "$(volume_path monitoring_grafana_data)/grafana.db" "$work/grafana.db"
 copy_sqlite /etc/pihole/gravity.db "$work/pihole-gravity.db"
 cp /etc/pihole/pihole.toml "$work/"
 cp -R /srv/data/restaurantapp /srv/data/garmin /srv/data/backup "$work/"
