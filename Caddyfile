@@ -110,7 +110,7 @@ grafana.manuellerchner.de {
 }
 
 garmin.manuellerchner.de {
-	redir https://grafana.manuellerchner.de/d/feiibsx498gsgb
+	redir https://grafana.manuellerchner.de/d/feiibsx498gsgb?from=now-30d&to=now
 }
 
 panic.manuellerchner.de {

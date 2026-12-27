@@ -20,3 +20,6 @@ policies:
     routes:
       - receiver: email-event
         object_matchers: [[alertname, "=", Image updated]]
+      - receiver: email-event
+        object_matchers: [[topic, "=", garmin]]
+        repeat_interval: 168h
