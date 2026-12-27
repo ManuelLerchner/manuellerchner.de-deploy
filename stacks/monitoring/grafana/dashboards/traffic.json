@@ -3,7 +3,7 @@
   "title": "Website traffic",
   "schemaVersion": 41,
   "time": {
-    "from": "now-24h",
+    "from": "now-7d",
     "to": "now"
   },
   "refresh": "5m",
@@ -40,7 +40,8 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Requests",
+      "title": "Page views",
+      "description": "Pages opened in a browser. Scanners and search engines are not counted.",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -54,32 +55,43 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" [$__range]))",
-          "legendFormat": "",
-          "instant": true,
+          "expr": "sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           }
-        }
+        },
+        "overrides": []
       },
       "options": {
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ]
-        }
+        },
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
       "id": 2,
       "type": "stat",
-      "title": "Not found (404)",
+      "title": "Page views that failed",
+      "description": "Somebody opened a page and got an error (4xx or 5xx)",
       "gridPos": {
         "x": 6,
         "y": 0,
@@ -93,32 +105,47 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" | status=\"404\" [$__range])) or vector(0)",
-          "legendFormat": "",
-          "instant": true,
+          "expr": "sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" | status=~\"[45]..\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
           }
-        }
+        },
+        "overrides": []
       },
       "options": {
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ]
-        }
+        },
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
       "id": 3,
       "type": "stat",
-      "title": "Server errors (5xx)",
+      "title": "Server errors",
+      "description": "All 5xx responses, including requests from scripts. Without 501: Grafana answers that to its own page for a feature it does not have.",
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -132,14 +159,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" | status=~\"5..\" [$__range])) or vector(0)",
-          "legendFormat": "",
-          "instant": true,
+          "expr": "sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | status=~\"5..\" | status!=\"501\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
           "color": {
             "mode": "thresholds"
           },
@@ -151,25 +177,33 @@
                 "value": null
               },
               {
-                "color": "red",
+                "color": "orange",
                 "value": 1
+              },
+              {
+                "color": "red",
+                "value": 100
               }
             ]
           }
-        }
+        },
+        "overrides": []
       },
       "options": {
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ]
-        }
+        },
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "Slowest 5% of requests take at least",
+      "title": "Bots and background requests",
+      "description": "Share of requests that are not page views: images, scripts, API calls, search engines and scanners",
       "gridPos": {
         "x": 18,
         "y": 0,
@@ -183,33 +217,43 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "quantile_over_time(0.95, {service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" | unwrap duration | __error__=\"\" [$__range]) by ()",
-          "legendFormat": "",
-          "instant": true,
+          "expr": "1 - (sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" [$__range])) or vector(0)) / sum(count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" [$__range]))",
           "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
+          "unit": "percentunit",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
           }
-        }
+        },
+        "overrides": []
       },
       "options": {
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ]
-        }
+        },
+        "colorMode": "value",
+        "graphMode": "none"
       }
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Requests per site",
+      "title": "Page views per site",
+      "description": "",
       "gridPos": {
         "x": 0,
         "y": 5,
@@ -223,31 +267,63 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (host) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" [$__auto]))",
+          "expr": "sum by (host) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" [$__auto]))",
           "legendFormat": "{{host}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
           "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
             "stacking": {
               "mode": "normal"
-            },
-            "fillOpacity": 30
+            }
           }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Total",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       },
-      "options": {}
+      "interval": "1h"
     },
     {
       "id": 6,
-      "type": "timeseries",
-      "title": "Status codes",
+      "type": "table",
+      "title": "Sites",
+      "description": "Click a site to see only that one",
       "gridPos": {
         "x": 0,
         "y": 14,
-        "w": 12,
-        "h": 8
+        "w": 24,
+        "h": 14
       },
       "datasource": {
         "type": "loki",
@@ -256,31 +332,212 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" [$__auto]))",
-          "legendFormat": "{{status}}"
+          "expr": "sum by (host) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (host) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (host) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | status=~\"5..\" | status!=\"501\" [$__range]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "D",
+          "expr": "quantile_over_time(0.95, {service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | unwrap duration | __error__=\"\" [$__range]) by (host)",
+          "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "stacking": {
-              "mode": "normal"
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
             },
-            "fillOpacity": 30
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show only ${__value.text}",
+                    "url": "/d/traffic?var-site=${__value.text}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Page views"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "fieldMinMax",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Server errors"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 50
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "95% are faster than"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "Page views",
+            "desc": true
+          }
+        ],
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "host": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4
+            },
+            "renameByName": {
+              "host": "Site",
+              "Value #A": "Page views",
+              "Value #B": "All requests",
+              "Value #C": "Server errors",
+              "Value #D": "95% are faster than"
+            }
           }
         }
-      },
-      "options": {}
+      ]
     },
     {
       "id": 7,
-      "type": "bargauge",
-      "title": "Countries",
+      "type": "table",
+      "title": "Most visited pages",
+      "description": "Only successful page views",
       "gridPos": {
-        "x": 12,
-        "y": 14,
+        "x": 0,
+        "y": 28,
         "w": 12,
-        "h": 8
+        "h": 11
       },
       "datasource": {
         "type": "loki",
@@ -289,39 +546,128 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15, sum by (country) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" [$__range])))",
-          "legendFormat": "{{country}}",
-          "instant": true,
+          "expr": "topk(20, sum by (host, path) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" | status!~\"[45]..\" [$__range])))",
           "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           }
-        }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Page views"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 180
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "fieldMinMax",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 250
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "sortBy": [
+          {
+            "displayName": "Page views",
+            "desc": true
+          }
+        ],
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "host": 0,
+              "path": 1,
+              "Value #A": 9
+            },
+            "renameByName": {
+              "host": "Site",
+              "path": "Page",
+              "Value #A": "Page views"
+            }
+          }
         }
-      }
+      ]
     },
     {
       "id": 8,
-      "type": "bargauge",
-      "title": "Most requested pages",
+      "type": "table",
+      "title": "Countries of the visitors",
+      "description": "Country codes from Cloudflare",
       "gridPos": {
-        "x": 0,
-        "y": 22,
+        "x": 12,
+        "y": 28,
         "w": 12,
-        "h": 12
+        "h": 11
       },
       "datasource": {
         "type": "loki",
@@ -330,39 +676,126 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15, sum by (host, path) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" [$__range])))",
-          "legendFormat": "{{host}}{{path}}",
-          "instant": true,
+          "expr": "topk(20, sum by (country) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" [$__range])))",
           "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           }
-        }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Page views"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 180
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "fieldMinMax",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 250
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "sortBy": [
+          {
+            "displayName": "Page views",
+            "desc": true
+          }
+        ],
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "country": 0,
+              "Value #A": 9
+            },
+            "renameByName": {
+              "country": "Country",
+              "Value #A": "Page views"
+            }
+          }
         }
-      }
+      ]
     },
     {
       "id": 9,
-      "type": "bargauge",
-      "title": "Pages not found",
+      "type": "table",
+      "title": "Pages that failed",
+      "description": "Broken links: a person opened these and got an error",
       "gridPos": {
-        "x": 12,
-        "y": 22,
+        "x": 0,
+        "y": 39,
         "w": 12,
-        "h": 12
+        "h": 11
       },
       "datasource": {
         "type": "loki",
@@ -371,29 +804,251 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15, sum by (host, path) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\" | __error__=\"\" | host=~\"$site\" | status=\"404\" [$__range])))",
-          "legendFormat": "{{host}}{{path}}",
-          "instant": true,
+          "expr": "topk(20, sum by (status, host, path) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" |= \"page_view\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | page_view=\"yes\" | status=~\"[45]..\" [$__range])))",
           "queryType": "instant"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           }
-        }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Page views"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 180
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "fieldMinMax",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 250
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "sortBy": [
+          {
+            "displayName": "Page views",
+            "desc": true
+          }
+        ],
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "status": 0,
+              "host": 1,
+              "path": 2,
+              "Value #A": 9
+            },
+            "renameByName": {
+              "status": "Status",
+              "host": "Site",
+              "path": "Page",
+              "Value #A": "Page views"
+            }
+          }
         }
-      }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Server errors by address",
+      "description": "502 means Caddy could not reach the app, for example during an update",
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 11
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(20, sum by (status, host, path) (count_over_time({service_name=\"caddy.service\"} |= \"http.log.access\" | json host=\"request.host\", path=\"request.uri\", status=\"status\", country=\"country\", duration=\"duration\", page_view=\"page_view\" | __error__=\"\" | host=~\"$site\" | status=~\"5..\" | status!=\"501\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 180
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "fieldMinMax",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 250
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "Requests",
+            "desc": true
+          }
+        ],
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "status": 0,
+              "host": 1,
+              "path": 2,
+              "Value #A": 9
+            },
+            "renameByName": {
+              "status": "Status",
+              "host": "Site",
+              "path": "Address",
+              "Value #A": "Requests"
+            }
+          }
+        }
+      ]
     }
   ]
 }
