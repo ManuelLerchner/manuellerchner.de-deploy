@@ -1186,7 +1186,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "Step rate",
-      "description": "Steps per minute. Faster runs have a higher step rate.",
+      "description": "Steps per minute. Faster runs have a higher step rate. The lines average 10 runs (Samsung) or 10 running days (Garmin). Garmin leaves out standing and walking breaks, so do not compare the two watches directly.",
       "gridPos": {
         "x": 0,
         "y": 34,
@@ -1218,7 +1218,7 @@
           "rawQuery": true,
           "query": "SELECT moving_average(\"v\",10) FROM (SELECT \"averageRunCadence\" AS \"v\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND \"distance\" >= 3000 AND \"averageSpeed\" > 1.67 AND $timeFilter AND \"averageRunCadence\" >= 120)",
           "resultFormat": "time_series",
-          "alias": "Average of 10 runs"
+          "alias": "Samsung average"
         },
         {
           "refId": "C",
@@ -1230,6 +1230,17 @@
           "query": "SELECT mean(\"Cadence\")*2 FROM \"ActivityGPS\" WHERE \"Cadence\" > 60 AND \"ActivitySelector\" =~ /running/ AND $timeFilter GROUP BY time(1d) fill(none)",
           "resultFormat": "time_series",
           "alias": "Garmin"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(mean(\"Cadence\"),10)*2 FROM \"ActivityGPS\" WHERE \"Cadence\" > 60 AND \"ActivitySelector\" =~ /running/ AND $timeFilter GROUP BY time(1d) fill(none)",
+          "resultFormat": "time_series",
+          "alias": "Garmin average"
         }
       ],
       "fieldConfig": {
@@ -1273,7 +1284,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Average of 10 runs"
+              "options": "Samsung average"
             },
             "properties": [
               {
@@ -1324,6 +1335,37 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garmin average"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
                 }
               }
             ]
