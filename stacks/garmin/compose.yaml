@@ -25,9 +25,10 @@ services:
   influxdb:
     <<: *app
     image: influxdb:1.11
-    mem_limit: 384m
+    mem_limit: 512m
     # It has no login, so it must not publish a port.
     environment:
+      GOMEMLIMIT: 400MiB # frees memory before a query over several years hits mem_limit
       INFLUXDB_DB: GarminStats
       INFLUXDB_DATA_INDEX_VERSION: tsi1
       INFLUXDB_REPORTING_DISABLED: "true"

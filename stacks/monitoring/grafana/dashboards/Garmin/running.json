@@ -33,10 +33,9 @@
   },
   "links": [
     {
+      "title": "Running history",
       "type": "link",
-      "title": "Garmin Stats",
-      "url": "/d/feiibsx498gsgb?from=now-30d&to=now",
-      "icon": "dashboard"
+      "url": "/d/running-history"
     }
   ],
   "panels": [
@@ -337,502 +336,12 @@
       }
     },
     {
-      "id": 7,
-      "type": "row",
-      "title": "Training",
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 24,
-        "h": 1
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Distance per week",
-      "description": "Weeks start on Monday",
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "influxdb",
-        "uid": "garmin_influxdb"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "garmin_influxdb"
-          },
-          "rawQuery": true,
-          "query": "SELECT sum(\"distance\")/1000 FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter GROUP BY time(7d,4d) fill(0) tz('Europe/Berlin')",
-          "resultFormat": "time_series",
-          "alias": "Distance"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: km",
-          "min": 0,
-          "decimals": 1,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70,
-            "barWidthFactor": 0.7,
-            "lineWidth": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": false
-        }
-      }
-    },
-    {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Time in heart rate zones per week",
-      "description": "Zones as set in Garmin. Blue and green are easy, orange and red are hard.",
-      "gridPos": {
-        "x": 12,
-        "y": 5,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "influxdb",
-        "uid": "garmin_influxdb"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "garmin_influxdb"
-          },
-          "rawQuery": true,
-          "query": "SELECT sum(\"hrTimeInZone_1\") AS \"Zone 1\", sum(\"hrTimeInZone_2\") AS \"Zone 2\", sum(\"hrTimeInZone_3\") AS \"Zone 3\", sum(\"hrTimeInZone_4\") AS \"Zone 4\", sum(\"hrTimeInZone_5\") AS \"Zone 5\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter GROUP BY time(7d,4d) fill(0) tz('Europe/Berlin')",
-          "resultFormat": "time_series",
-          "alias": "$col"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "min": 0,
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70,
-            "barWidthFactor": 0.7,
-            "lineWidth": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Zone 1"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "light-blue"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Zone 2"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Zone 3"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Zone 4"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Zone 5"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Training load",
-      "description": "All activities. If the 7-day line is far above the 28-day line, training is increasing quickly.",
-      "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "influxdb",
-        "uid": "garmin_influxdb"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "garmin_influxdb"
-          },
-          "rawQuery": true,
-          "query": "SELECT moving_average(sum(\"activityTrainingLoad\"),7)*7 FROM \"ActivitySummary\" WHERE $timeFilter GROUP BY time(1d) fill(0) tz('Europe/Berlin')",
-          "resultFormat": "time_series",
-          "alias": "Last 7 days"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "garmin_influxdb"
-          },
-          "rawQuery": true,
-          "query": "SELECT moving_average(sum(\"activityTrainingLoad\"),28)*7 FROM \"ActivitySummary\" WHERE $timeFilter GROUP BY time(1d) fill(0) tz('Europe/Berlin')",
-          "resultFormat": "time_series",
-          "alias": "Weekly average of 28 days"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "custom": {
-            "lineWidth": 2
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Last 7 days"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Weekly average of 28 days"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 11,
-      "type": "timeseries",
-      "title": "Running efficiency",
-      "description": "Metres covered per heartbeat, one point per run. Rising over months means you run faster at the same effort. Hills, heat and short intervals lower it.",
-      "gridPos": {
-        "x": 12,
-        "y": 13,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "influxdb",
-        "uid": "garmin_influxdb"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "garmin_influxdb"
-          },
-          "rawQuery": true,
-          "query": "SELECT \"distance\"/(\"movingDuration\"/60*\"averageHR\") AS \"m\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter",
-          "resultFormat": "time_series",
-          "alias": "Metres per heartbeat"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: m",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "lineInterpolation": "linear",
-            "showPoints": "always",
-            "pointSize": 7,
-            "spanNulls": true
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": false
-        }
-      }
-    },
-    {
-      "id": 12,
-      "type": "row",
-      "title": "Progress and recovery",
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 24,
-        "h": 1
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 13,
-      "type": "timeseries",
-      "title": "10 km prediction over time",
-      "description": "Estimate by Garmin. Falling is faster.",
-      "gridPos": {
-        "x": 0,
-        "y": 22,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "influxdb",
-        "uid": "garmin_influxdb"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "garmin_influxdb"
-          },
-          "rawQuery": true,
-          "query": "SELECT last(\"time10K\") FROM \"RacePredictions\" WHERE $timeFilter GROUP BY time(1d) fill(none)",
-          "resultFormat": "time_series",
-          "alias": "10 km"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "dthms",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "custom": {
-            "lineWidth": 2,
-            "spanNulls": true
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": false
-        }
-      }
-    },
-    {
-      "id": 14,
-      "type": "timeseries",
-      "title": "Recovery",
-      "description": "One value per night. A rising resting heart rate together with a falling HRV can be a sign of fatigue.",
-      "gridPos": {
-        "x": 12,
-        "y": 22,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "influxdb",
-        "uid": "garmin_influxdb"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "garmin_influxdb"
-          },
-          "rawQuery": true,
-          "query": "SELECT mean(\"restingHeartRate\") AS \"Resting heart rate\", mean(\"avgOvernightHrv\") AS \"Overnight HRV\", mean(\"sleepScore\") AS \"Sleep score\" FROM \"SleepSummary\" WHERE $timeFilter GROUP BY time(1d) fill(none)",
-          "resultFormat": "time_series",
-          "alias": "$col"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0,
-          "custom": {
-            "lineWidth": 2,
-            "spanNulls": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Resting heart rate"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              },
-              {
-                "id": "unit",
-                "value": "suffix: bpm"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Overnight HRV"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              },
-              {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Sleep score"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
       "id": 15,
       "type": "row",
       "title": "Runs",
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 4,
         "w": 24,
         "h": 1
       },
@@ -846,7 +355,7 @@
       "description": "Click a run to see its splits below",
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 5,
         "w": 24,
         "h": 9
       },
@@ -980,7 +489,7 @@
       "title": "Splits of $run",
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 14,
         "w": 24,
         "h": 1
       },
@@ -994,7 +503,7 @@
       "description": "Time per km, including stops. Bars of similar height mean an even run.",
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 15,
         "w": 8,
         "h": 8
       },
@@ -1074,7 +583,7 @@
       "description": "Average per split. Orange from 150 bpm, red from 170 bpm.",
       "gridPos": {
         "x": 8,
-        "y": 41,
+        "y": 15,
         "w": 8,
         "h": 8
       },
@@ -1170,7 +679,7 @@
       "description": "Steps per minute, calculated from step length",
       "gridPos": {
         "x": 16,
-        "y": 41,
+        "y": 15,
         "w": 8,
         "h": 8
       },
@@ -1243,6 +752,398 @@
           }
         }
       ]
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Training",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Distance per week",
+      "description": "Weeks start on Monday",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT sum(\"distance\")/1000 FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter GROUP BY time(7d,4d) fill(0) tz('Europe/Berlin')",
+          "resultFormat": "time_series",
+          "alias": "Distance"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: km",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "barWidthFactor": 0.7,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Time in heart rate zones per week",
+      "description": "Zones as set in Garmin. Blue and green are easy, orange and red are hard.",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT sum(\"hrTimeInZone_1\") AS \"Zone 1\", sum(\"hrTimeInZone_2\") AS \"Zone 2\", sum(\"hrTimeInZone_3\") AS \"Zone 3\", sum(\"hrTimeInZone_4\") AS \"Zone 4\", sum(\"hrTimeInZone_5\") AS \"Zone 5\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter GROUP BY time(7d,4d) fill(0) tz('Europe/Berlin')",
+          "resultFormat": "time_series",
+          "alias": "$col"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "barWidthFactor": 0.7,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Zone 1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Zone 2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Zone 3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Zone 4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Zone 5"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Training load",
+      "description": "All activities. If the 7-day line is far above the 28-day line, training is increasing quickly.",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(sum(\"activityTrainingLoad\"),7)*7 FROM \"ActivitySummary\" WHERE $timeFilter GROUP BY time(1d) fill(0) tz('Europe/Berlin')",
+          "resultFormat": "time_series",
+          "alias": "Last 7 days"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT moving_average(sum(\"activityTrainingLoad\"),28)*7 FROM \"ActivitySummary\" WHERE $timeFilter GROUP BY time(1d) fill(0) tz('Europe/Berlin')",
+          "resultFormat": "time_series",
+          "alias": "Weekly average of 28 days"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "lineWidth": 2
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last 7 days"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Weekly average of 28 days"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Running efficiency",
+      "description": "Metres covered per heartbeat, one point per run. Rising over months means you run faster at the same effort. Hills, heat and short intervals lower it.",
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT \"distance\"/(\"movingDuration\"/60*\"averageHR\") AS \"m\" FROM \"ActivitySummary\" WHERE \"activityType\" =~ /running/ AND $timeFilter",
+          "resultFormat": "time_series",
+          "alias": "Metres per heartbeat"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "lineInterpolation": "linear",
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Progress",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "10 km prediction over time",
+      "description": "Estimate by Garmin. Falling is faster.",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "garmin_influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "garmin_influxdb"
+          },
+          "rawQuery": true,
+          "query": "SELECT last(\"time10K\") FROM \"RacePredictions\" WHERE $timeFilter GROUP BY time(1d) fill(none)",
+          "resultFormat": "time_series",
+          "alias": "10 km"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dthms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        }
+      }
     }
   ]
 }

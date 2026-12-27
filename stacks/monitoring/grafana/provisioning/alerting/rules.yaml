@@ -37,6 +37,22 @@ groups:
           - refId: threshold
             datasourceUid: __expr__
             model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [85]}}]}
+      - uid: database-large
+        title: Database too large
+        condition: threshold
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "{{ $labels.database }} uses more than 1 GB"
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "database_size_bytes"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [1000000000]}}]}
       - uid: memory-high
         title: Memory almost full
         condition: threshold
