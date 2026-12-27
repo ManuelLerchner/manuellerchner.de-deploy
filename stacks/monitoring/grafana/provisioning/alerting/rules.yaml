@@ -165,6 +165,38 @@ groups:
           - refId: threshold
             datasourceUid: __expr__
             model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: backup-failed
+        title: Backup failed
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "The last backup did not finish. See journalctl -u backup."
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "backup_exit_code"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: backup-old
+        title: Backup is old
+        condition: threshold
+        for: 10m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "No backup has succeeded for 36 hours. See journalctl -u backup."
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model: {refId: value, instant: true, expr: "time() - backup_last_success_timestamp_seconds"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [129600]}}]}
       - uid: rebooted
         title: Pi restarted
         condition: threshold

@@ -59,7 +59,7 @@ prometheus.exporter.unix "host" {
   rootfs_path = "/host/root"
 
   textfile {
-    directory = "/host/root/srv/data/metrics" // written by update.sh
+    directory = "/host/root/srv/data/metrics" // written by update.sh and backup.sh
   }
 }
 
