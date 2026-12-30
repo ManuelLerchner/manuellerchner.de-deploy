@@ -6,6 +6,12 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 10
 
+  # Amazon changes its API without notice, and AlexaPy releases contain the fixes.
+  - package-ecosystem: "pip"
+    directory: "/air-quality-exporter"
+    schedule:
+      interval: "weekly"
+
   - package-ecosystem: "docker-compose"
     directories: ["/stacks/*"]
     schedule:
