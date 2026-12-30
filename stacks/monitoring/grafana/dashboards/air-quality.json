@@ -28,7 +28,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "fieldConfig": {
@@ -53,6 +53,258 @@
                 "value": 80
               }
             ]
+          }
+        }
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Temperature",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "air_quality_temperature_celsius",
+          "legendFormat": "{{monitor}}"
+        }
+      ],
+      "description": "",
+      "gridPos": {
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        }
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Humidity",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "air_quality_humidity_percent",
+          "legendFormat": "{{monitor}}"
+        }
+      ],
+      "description": "",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        }
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "PM2.5",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "air_quality_pm25_micrograms_per_cubic_meter",
+          "legendFormat": "{{monitor}}"
+        }
+      ],
+      "description": "Fine dust",
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        }
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "PM10",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "air_quality_pm10_micrograms_per_cubic_meter",
+          "legendFormat": "{{monitor}}"
+        }
+      ],
+      "description": "Coarser dust",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "conμgm3",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        }
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "VOC",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "air_quality_voc_index",
+          "legendFormat": "{{monitor}}"
+        }
+      ],
+      "description": "Volatile organic compounds, Amazon's index without a unit",
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        }
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "CO",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "air_quality_carbon_monoxide_ppm",
+          "legendFormat": "{{monitor}}"
+        }
+      ],
+      "description": "Carbon monoxide. Not a replacement for a CO alarm",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ppm",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        }
+      },
+      "options": {
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Last reading",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "air_quality_sample_timestamp_seconds * 1000",
+          "legendFormat": "{{monitor}}"
+        }
+      ],
+      "description": "When the monitor last measured. Old if it is offline.",
+      "gridPos": {
+        "x": 21,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
           }
         }
       },
@@ -91,38 +343,6 @@
       "options": {}
     },
     {
-      "id": 2,
-      "type": "stat",
-      "title": "Temperature",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "air_quality_temperature_celsius",
-          "legendFormat": "{{monitor}}"
-        }
-      ],
-      "description": "",
-      "gridPos": {
-        "x": 4,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "celsius"
-        }
-      },
-      "options": {
-        "graphMode": "none",
-        "textMode": "value"
-      }
-    },
-    {
       "id": 12,
       "type": "timeseries",
       "title": "Temperature",
@@ -150,38 +370,6 @@
         }
       },
       "options": {}
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Humidity",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "air_quality_humidity_percent",
-          "legendFormat": "{{monitor}}"
-        }
-      ],
-      "description": "",
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        }
-      },
-      "options": {
-        "graphMode": "none",
-        "textMode": "value"
-      }
     },
     {
       "id": 13,
@@ -213,41 +401,9 @@
       "options": {}
     },
     {
-      "id": 4,
-      "type": "stat",
-      "title": "PM2.5",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "air_quality_pm25_micrograms_per_cubic_meter",
-          "legendFormat": "{{monitor}}"
-        }
-      ],
-      "description": "Fine dust",
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "conμgm3"
-        }
-      },
-      "options": {
-        "graphMode": "none",
-        "textMode": "value"
-      }
-    },
-    {
       "id": 14,
       "type": "timeseries",
-      "title": "PM2.5",
+      "title": "Dust",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -256,10 +412,15 @@
         {
           "refId": "A",
           "expr": "air_quality_pm25_micrograms_per_cubic_meter",
-          "legendFormat": "{{monitor}}"
+          "legendFormat": "PM2.5"
+        },
+        {
+          "refId": "B",
+          "expr": "air_quality_pm10_micrograms_per_cubic_meter",
+          "legendFormat": "PM10"
         }
       ],
-      "description": "Fine dust",
+      "description": "PM2.5 is fine dust, PM10 also contains coarser dust",
       "gridPos": {
         "x": 0,
         "y": 12,
@@ -272,38 +433,6 @@
         }
       },
       "options": {}
-    },
-    {
-      "id": 5,
-      "type": "stat",
-      "title": "VOC",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "air_quality_voc_index",
-          "legendFormat": "{{monitor}}"
-        }
-      ],
-      "description": "Volatile organic compounds, Amazon's index without a unit",
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none"
-        }
-      },
-      "options": {
-        "graphMode": "none",
-        "textMode": "value"
-      }
     },
     {
       "id": 15,
@@ -333,38 +462,6 @@
         }
       },
       "options": {}
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "Carbon monoxide",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "air_quality_carbon_monoxide_ppm",
-          "legendFormat": "{{monitor}}"
-        }
-      ],
-      "description": "Not a replacement for a CO alarm",
-      "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ppm"
-        }
-      },
-      "options": {
-        "graphMode": "none",
-        "textMode": "value"
-      }
     },
     {
       "id": 16,
