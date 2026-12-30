@@ -81,6 +81,14 @@ services:
       PIHOLE_PORT: "8080"
     env_file: ["${SECRETS_DIR:?set by update.sh}/pihole.env"]
 
+  air-quality-exporter:
+    <<: *app
+    image: ghcr.io/manuellerchner/amazon-smart-air-quality-monitor-logger:latest
+    ports: ["127.0.0.1:8099:8099"] # only answers during the login
+    mem_limit: 256m # the login runs as a second process
+    volumes:
+      - /srv/data/air-quality:/data # Amazon login
+
 volumes:
   alloy_data:
   loki_data:

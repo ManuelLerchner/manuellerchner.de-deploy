@@ -38,6 +38,12 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 **Log in to Garmin again:** `docker compose --project-directory /srv/deploy/stacks/garmin run --rm fetcher` on the Pi, and enter the login when asked. The token is stored in `/srv/data/garmin`.
 
+**Log in to Amazon** (air quality monitor; on a new Pi without a backup, or when the login was revoked): run this on your computer, enter the account's email and open http://localhost:8099. The login is stored in `/srv/data/air-quality`.
+
+```bash
+ssh -t -L 8099:127.0.0.1:8099 raspberry docker exec -it monitoring-air-quality-exporter-1 python exporter.py login
+```
+
 **Deploy now:** `sudo systemctl start deploy-update` on the Pi. Logs: `journalctl -u deploy-update`.
 
 ## Setup on the Pi
@@ -48,7 +54,7 @@ Copy the age private key to `~/.config/sops/age/keys.txt` (mode 600), then:
 
 ```bash
 sudo install -d -o pi -g pi /srv/deploy /srv/data /srv/data/restaurantapp /srv/data/garmin
-sudo install -d -o pi -g pi -m 700 /srv/secrets
+sudo install -d -o pi -g pi -m 700 /srv/secrets /srv/data/air-quality
 git clone https://github.com/ManuelLerchner/manuellerchner.de-deploy.git /srv/deploy
 
 sudo ln -sf /srv/deploy/Caddyfile /etc/caddy/Caddyfile
@@ -85,7 +91,7 @@ docker run --rm --env-file /tmp/backup.env -v "$PWD/restore:/out" restic/restic 
 rm /tmp/backup.env
 ```
 
-On a new Pi, copy `restaurantapp`, `garmin` and `backup` from `restore/backup/` to `/srv/data/` before the first deploy. Then, with the containers running:
+On a new Pi, copy `restaurantapp`, `garmin`, `air-quality` and `backup` from `restore/backup/` to `/srv/data/` before the first deploy. Then, with the containers running:
 
 ```bash
 cd restore/backup
