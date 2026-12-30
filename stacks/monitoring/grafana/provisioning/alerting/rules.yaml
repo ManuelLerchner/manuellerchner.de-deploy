@@ -252,7 +252,7 @@ groups:
         noDataState: Alerting
         execErrState: Error
         annotations:
-          summary: "The monitor is offline or the Amazon login was revoked. See docker logs monitoring-air-quality-exporter-1."
+          summary: "The monitor is offline or the exporter has to log in to Amazon again, see the README. Logs: docker logs monitoring-air-quality-exporter-1."
         data:
           - refId: value
             datasourceUid: prometheus

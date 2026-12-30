@@ -83,8 +83,9 @@ services:
 
   air-quality-exporter:
     <<: *app
-    image: ghcr.io/manuellerchner/air-quality-exporter:latest
-    mem_limit: 128m
+    image: ghcr.io/manuellerchner/amazon-smart-air-quality-monitor-logger:latest
+    ports: ["127.0.0.1:8099:8099"] # only answers during the login
+    mem_limit: 256m # the login runs as a second process
     volumes:
       - /srv/data/air-quality:/data # Amazon login
 

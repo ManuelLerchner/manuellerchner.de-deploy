@@ -16,7 +16,6 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 | `stacks/monitoring/` | Grafana, Loki, Prometheus, Alloy: logs, dashboard, alerts |
 | `stacks/garmin/` | Garmin Connect data in InfluxDB, shown in Grafana |
 | `stacks/panic/` | PanicAtTheConsole |
-| `air-quality-exporter/` | Reads the Amazon air quality monitor for Prometheus; GitHub Actions builds the image |
 | `Caddyfile` | Domain → port |
 | `secrets/*.env` | Env files, encrypted with SOPS |
 | `update.sh`, `systemd/` | Applies all of the above on the Pi |
@@ -39,7 +38,11 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 **Log in to Garmin again:** `docker compose --project-directory /srv/deploy/stacks/garmin run --rm fetcher` on the Pi, and enter the login when asked. The token is stored in `/srv/data/garmin`.
 
-**Log in to Amazon again** (air quality monitor): on your computer, run `ssh -t -L 8099:127.0.0.1:8099 raspberry docker run --rm -it -p 127.0.0.1:8099:8099 -v /srv/data/air-quality:/data ghcr.io/manuellerchner/air-quality-exporter login`, enter the account's email and open http://localhost:8099. Then `docker restart monitoring-air-quality-exporter-1` on the Pi.
+**Log in to Amazon** (air quality monitor; on a new Pi without a backup, or when the login was revoked): run this on your computer, enter the account's email and open http://localhost:8099. The login is stored in `/srv/data/air-quality`.
+
+```bash
+ssh -t -L 8099:127.0.0.1:8099 raspberry docker exec -it monitoring-air-quality-exporter-1 python exporter.py login
+```
 
 **Deploy now:** `sudo systemctl start deploy-update` on the Pi. Logs: `journalctl -u deploy-update`.
 

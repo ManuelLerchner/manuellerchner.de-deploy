@@ -2,15 +2,6 @@ name: Build image
 
 on:
   workflow_call:
-    inputs:
-      context:
-        description: Folder with the Dockerfile
-        type: string
-        default: .
-      image:
-        description: Image name without the registry
-        type: string
-        default: ${{ github.repository }}
 
 jobs:
   build:
@@ -33,14 +24,14 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ inputs.image }}
+          images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
 
       - uses: docker/build-push-action@v6
         with:
-          context: ${{ inputs.context }}
+          context: .
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
