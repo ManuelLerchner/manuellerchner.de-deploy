@@ -16,6 +16,7 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 | `stacks/monitoring/` | Grafana, Loki, Prometheus, Alloy: logs, dashboard, alerts |
 | `stacks/garmin/` | Garmin Connect data in InfluxDB, shown in Grafana |
 | `stacks/panic/` | PanicAtTheConsole |
+| `air-quality-exporter/` | Reads the Amazon air quality monitor for Prometheus; GitHub Actions builds the image |
 | `Caddyfile` | Domain → port |
 | `secrets/*.env` | Env files, encrypted with SOPS |
 | `update.sh`, `systemd/` | Applies all of the above on the Pi |
@@ -38,6 +39,8 @@ Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what cha
 
 **Log in to Garmin again:** `docker compose --project-directory /srv/deploy/stacks/garmin run --rm fetcher` on the Pi, and enter the login when asked. The token is stored in `/srv/data/garmin`.
 
+**Log in to Amazon again** (air quality monitor): on your computer, run `ssh -t -L 8099:127.0.0.1:8099 raspberry docker run --rm -it -p 127.0.0.1:8099:8099 -v /srv/data/air-quality:/data ghcr.io/manuellerchner/air-quality-exporter login`, enter the account's email and open http://localhost:8099. Then `docker restart monitoring-air-quality-exporter-1` on the Pi.
+
 **Deploy now:** `sudo systemctl start deploy-update` on the Pi. Logs: `journalctl -u deploy-update`.
 
 ## Setup on the Pi
@@ -48,7 +51,7 @@ Copy the age private key to `~/.config/sops/age/keys.txt` (mode 600), then:
 
 ```bash
 sudo install -d -o pi -g pi /srv/deploy /srv/data /srv/data/restaurantapp /srv/data/garmin
-sudo install -d -o pi -g pi -m 700 /srv/secrets
+sudo install -d -o pi -g pi -m 700 /srv/secrets /srv/data/air-quality
 git clone https://github.com/ManuelLerchner/manuellerchner.de-deploy.git /srv/deploy
 
 sudo ln -sf /srv/deploy/Caddyfile /etc/caddy/Caddyfile
@@ -85,7 +88,7 @@ docker run --rm --env-file /tmp/backup.env -v "$PWD/restore:/out" restic/restic 
 rm /tmp/backup.env
 ```
 
-On a new Pi, copy `restaurantapp`, `garmin` and `backup` from `restore/backup/` to `/srv/data/` before the first deploy. Then, with the containers running:
+On a new Pi, copy `restaurantapp`, `garmin`, `air-quality` and `backup` from `restore/backup/` to `/srv/data/` before the first deploy. Then, with the containers running:
 
 ```bash
 cd restore/backup

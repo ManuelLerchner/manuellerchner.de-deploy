@@ -245,6 +245,23 @@ groups:
           - refId: threshold
             datasourceUid: __expr__
             model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: air-quality-missing
+        title: No air quality data
+        condition: threshold
+        for: 1h
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "The monitor is offline or the Amazon login was revoked. See docker logs monitoring-air-quality-exporter-1."
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            # Amazon keeps returning the last reading of an offline monitor.
+            model: {refId: value, instant: true, expr: "min(air_quality_up) * (time() - min(air_quality_sample_timestamp_seconds) < bool 3600) or min(air_quality_up)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: lt, params: [1]}}]}
   - orgId: 1
     name: garmin
     folder: Garmin
