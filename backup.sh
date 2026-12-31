@@ -69,6 +69,9 @@ docker cp --quiet garmin-influxdb-1:/tmp/backup "$work/influxdb"
 copy_sqlite "$(volume_path monitoring_grafana_data)/grafana.db" "$work/grafana.db"
 copy_sqlite /etc/pihole/gravity.db "$work/pihole-gravity.db"
 cp /etc/pihole/pihole.toml "$work/"
+# Keeps the owners: OpenVPN reads crl.pem after it has dropped its root rights.
+cp -a /etc/openvpn "$work/"
+cp /etc/iptables/rules.v4 "$work/iptables.rules.v4"
 cp -R /srv/data/restaurantapp /srv/data/garmin /srv/data/air-quality /srv/data/backup "$work/"
 
 # Exit code 10: the repository does not exist yet.

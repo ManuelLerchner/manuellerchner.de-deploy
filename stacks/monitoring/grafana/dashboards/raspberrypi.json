@@ -1141,12 +1141,72 @@
       }
     },
     {
+      "id": 30,
+      "type": "timeseries",
+      "title": "VPN connections, per hour",
+      "description": "How often each device connected",
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (device) (count_over_time({service_name=\"openvpn@server.service\"} |= \"Peer Connection Initiated\" | regexp \"\\\\[(?P<device>[^\\\\]]+)\\\\] Peer Connection Initiated\" [1h]))",
+          "legendFormat": "{{device}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0
+        }
+      },
+      "options": {}
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Rejected VPN packets, per hour",
+      "description": "Sent without our key, usually by scanners",
+      "gridPos": {
+        "x": 12,
+        "y": 79,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"openvpn@server.service\"} |~ \"TLS Error|VERIFY ERROR\" [1h])) or vector(0)",
+          "legendFormat": "rejected"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0
+        }
+      },
+      "options": {}
+    },
+    {
       "id": 8,
       "type": "logs",
       "title": "Errors",
       "gridPos": {
         "x": 0,
-        "y": 79,
+        "y": 87,
         "w": 24,
         "h": 9
       },
@@ -1175,7 +1235,7 @@
       "title": "Logs",
       "gridPos": {
         "x": 0,
-        "y": 88,
+        "y": 96,
         "w": 24,
         "h": 14
       },

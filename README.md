@@ -115,6 +115,21 @@ docker exec garmin-influxdb-1 influxd restore -portable /tmp/restore
 
 `grafana.db` belongs in the `monitoring_grafana_data` volume and the two `pihole` files in `/etc/pihole` (`pihole-gravity.db` as `gravity.db`). Stop each program before replacing its file.
 
+**Restore the VPN:** its keys are only in the backup, never in this repo. With them, the existing `.ovpn` files on your devices keep working.
+
+```bash
+sudo apt install openvpn iptables-persistent
+sudo cp -a restore/backup/openvpn /etc/
+sudo chown openvpn: /etc/openvpn/crl.pem
+sudo cp restore/backup/iptables.rules.v4 /etc/iptables/rules.v4
+echo 'net.ipv4.ip_forward=1' | sudo tee /etc/sysctl.d/99-openvpn.conf
+sudo sysctl --system
+sudo systemctl restart netfilter-persistent
+sudo systemctl enable --now openvpn@server
+```
+
+`server.conf` runs OpenVPN as the user `openvpn`. Create it if it is missing: `sudo useradd --system --shell /usr/sbin/nologin openvpn`.
+
 ## Security
 
 This repo is public. `secrets/` is only as safe as the age private key, and old versions stay in the git history: if the key leaks, change every secret. The credentials in `stacks/panic/` are deliberately public demo values.
