@@ -566,12 +566,70 @@
       "options": {}
     },
     {
+      "id": 28,
+      "type": "stat",
+      "title": "Written to disk, last 24 hours",
+      "description": "SD cards wear out from writes",
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 6,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(node_disk_written_bytes_total{device=~\"mmcblk[0-9]+|sd[a-z]+|nvme[0-9]+n[0-9]+\"}[24h]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "decimals": 1
+        }
+      },
+      "options": {}
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Written to disk, per hour",
+      "gridPos": {
+        "x": 6,
+        "y": 37,
+        "w": 18,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(node_disk_written_bytes_total{device=~\"mmcblk[0-9]+|sd[a-z]+|nvme[0-9]+n[0-9]+\"}[1h]))",
+          "legendFormat": "written"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "min": 0
+        }
+      },
+      "options": {}
+    },
+    {
       "id": 15,
       "type": "stat",
       "title": "Ads blocked today",
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 45,
         "w": 6,
         "h": 6
       },
@@ -609,7 +667,7 @@
       "title": "DNS queries today",
       "gridPos": {
         "x": 6,
-        "y": 37,
+        "y": 45,
         "w": 6,
         "h": 6
       },
@@ -646,7 +704,7 @@
       "title": "Door emails sent, per hour",
       "gridPos": {
         "x": 12,
-        "y": 37,
+        "y": 45,
         "w": 6,
         "h": 6
       },
@@ -672,7 +730,7 @@
       "title": "SSH logins, per hour",
       "gridPos": {
         "x": 18,
-        "y": 37,
+        "y": 45,
         "w": 6,
         "h": 6
       },
@@ -699,7 +757,7 @@
       "description": "Days since GitHub built the image that runs now. Click a bar to open its commit; images without a recorded commit link to their repo.",
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 51,
         "w": 12,
         "h": 14
       },
@@ -750,7 +808,7 @@
       "description": "Days since the publisher built the image that runs now",
       "gridPos": {
         "x": 12,
-        "y": 43,
+        "y": 51,
         "w": 12,
         "h": 14
       },
@@ -793,7 +851,7 @@
       "title": "Last backup",
       "gridPos": {
         "x": 0,
-        "y": 57,
+        "y": 65,
         "w": 6,
         "h": 6
       },
@@ -845,7 +903,7 @@
       "title": "Backups kept",
       "gridPos": {
         "x": 6,
-        "y": 57,
+        "y": 65,
         "w": 6,
         "h": 6
       },
@@ -889,7 +947,7 @@
       "title": "Data per backup",
       "gridPos": {
         "x": 12,
-        "y": 57,
+        "y": 65,
         "w": 6,
         "h": 6
       },
@@ -933,7 +991,7 @@
       "title": "Stored at Backblaze",
       "gridPos": {
         "x": 18,
-        "y": 57,
+        "y": 65,
         "w": 6,
         "h": 6
       },
@@ -985,7 +1043,7 @@
       "title": "Size of the databases",
       "gridPos": {
         "x": 0,
-        "y": 63,
+        "y": 71,
         "w": 12,
         "h": 8
       },
@@ -1045,7 +1103,7 @@
       "title": "Growth of the databases",
       "gridPos": {
         "x": 12,
-        "y": 63,
+        "y": 71,
         "w": 12,
         "h": 8
       },
@@ -1088,7 +1146,7 @@
       "title": "Errors",
       "gridPos": {
         "x": 0,
-        "y": 71,
+        "y": 79,
         "w": 24,
         "h": 9
       },
@@ -1117,7 +1175,7 @@
       "title": "Logs",
       "gridPos": {
         "x": 0,
-        "y": 80,
+        "y": 88,
         "w": 24,
         "h": 14
       },
