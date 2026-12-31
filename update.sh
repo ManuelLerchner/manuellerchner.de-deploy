@@ -3,6 +3,7 @@
 set -eu
 
 SECRETS_ROOT=/srv/secrets
+LAST_FULL_PULL=/srv/data/last-full-pull
 
 # Each version of secrets/ gets its own directory: a changed mount path is what
 # makes Compose recreate the containers that use it.
@@ -25,11 +26,31 @@ remove_old_secrets() {
   done
 }
 
+# Pulling an unchanged image still writes to the SD card, so ask the registry first.
+pull_if_changed() {
+  remote="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$1")" || return
+  docker image inspect --format '{{.RepoDigests}}' "$1" 2>/dev/null | grep -qF "$remote" ||
+    docker pull --quiet "$1"
+}
+
+# Our images change at any time. The others only get security fixes, and Docker Hub
+# limits how often we may ask, so they are pulled once a day.
+pull_images() {
+  if [ -z "$(find "$LAST_FULL_PULL" -mtime -1 2>/dev/null)" ]; then
+    docker compose --project-directory "$1" pull --quiet
+    return
+  fi
+  images="$(docker compose --project-directory "$1" config --images)" || return
+  for image in $(printf '%s\n' "$images" | sort -u); do
+    case "$image" in ghcr.io/manuellerchner/*) pull_if_changed "$image" || return ;; esac
+  done
+}
+
 update_stack() {
   # Compose does not notice changes inside mounted files, only a changed label.
   CONFIG_VERSION="$(git rev-parse "HEAD:${1%/}")"
   export CONFIG_VERSION
-  docker compose --project-directory "$1" pull --quiet &&
+  pull_images "$1" &&
     docker compose --project-directory "$1" up --detach --remove-orphans
 }
 
@@ -72,6 +93,7 @@ main() {
     echo "Failed:$failed" >&2
     exit 1
   fi
+  [ -n "$(find "$LAST_FULL_PULL" -mtime -1 2>/dev/null)" ] || touch "$LAST_FULL_PULL"
   remove_old_secrets
   docker image prune --force
 }

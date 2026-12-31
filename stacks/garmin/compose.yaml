@@ -32,6 +32,7 @@ services:
       INFLUXDB_DB: GarminStats
       INFLUXDB_DATA_INDEX_VERSION: tsi1
       INFLUXDB_REPORTING_DISABLED: "true"
+      INFLUXDB_MONITOR_STORE_ENABLED: "false" # constant writes to the SD card, and nothing reads them
     volumes:
       - influxdb_data:/var/lib/influxdb
 
