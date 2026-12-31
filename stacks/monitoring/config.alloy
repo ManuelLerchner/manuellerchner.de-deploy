@@ -289,6 +289,12 @@ prometheus.scrape "pihole" {
   scrape_interval = "60s"
 }
 
+prometheus.scrape "cloudflare" {
+  targets         = [{__address__ = "cloudflare-exporter:8080"}]
+  forward_to      = [prometheus.remote_write.local.receiver]
+  scrape_interval = "60s"
+}
+
 prometheus.scrape "air_quality" {
   targets         = [{__address__ = "air-quality-exporter:9120"}]
   forward_to      = [prometheus.remote_write.local.receiver]

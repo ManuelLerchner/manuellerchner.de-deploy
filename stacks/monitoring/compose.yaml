@@ -81,6 +81,21 @@ services:
       PIHOLE_PORT: "8080"
     env_file: ["${SECRETS_DIR:?set by update.sh}/pihole.env"]
 
+  # Sees what never reaches the Pi: blocked and cached requests.
+  cloudflare-exporter:
+    <<: *app
+    # A young project that gets an API token, so the digest pins the exact image.
+    image: luisra51/cloudflare-exporter:1.2.1@sha256:e84085509857b37eeecd2da738b496b91ba2eb55e8ab982496daa25c5e05a5b3
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 64m
+    environment: # the token can only read this zone
+      CF_ACCOUNT_METRICS: "false"
+      CF_TUNNEL_METRICS: "false"
+      CF_CERT_METRICS: "false"
+      CF_ZEROTRUST_METRICS: "false"
+    env_file: ["${SECRETS_DIR:?set by update.sh}/cloudflare.env"]
+
   air-quality-exporter:
     <<: *app
     image: ghcr.io/manuellerchner/amazon-smart-air-quality-monitor-logger:latest
