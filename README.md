@@ -6,7 +6,8 @@ Runs everything under `manuellerchner.de` on a Raspberry Pi.
 
 ```
 push to an app repo → GitHub Actions builds an arm64 image → GHCR
-Pi, every 5 minutes: update.sh pulls this repo and the images, restarts what changed
+Pi, every 5 minutes: update.sh pulls this repo and our changed images, restarts what changed
+Pi, once a day:      it also pulls all other images
 ```
 
 | File | Purpose |
@@ -73,6 +74,12 @@ Compressed swap makes 4 GB of memory go further: install `systemd-zram-generator
 [zram0]
 zram-size = ram / 2
 swap-priority = 100
+```
+
+The journal keeps the system logs and Alloy copies them to Loki. Turn off rsyslog, which would write them to the SD card once more:
+
+```bash
+sudo systemctl disable --now syslog.socket rsyslog.service
 ```
 
 The memory limits and the memory graph per container need `cgroup_enable=memory cgroup_memory=1` at the end of the line in `/boot/cmdline.txt` (`/boot/firmware/cmdline.txt` on newer systems) and a reboot.
