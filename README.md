@@ -37,6 +37,8 @@ Pi, once a day:      it also pulls all other images
 
 **Pi-hole numbers in Grafana:** `secrets/pihole.env` holds an app password, created in Pi-hole under Settings > Web interface / API.
 
+**Cloudflare numbers in Grafana:** `secrets/cloudflare.env` holds the zone ID and an API token with read access to Zone, Analytics and Firewall Services of this zone.
+
 **Log in to Garmin again:** `docker compose --project-directory /srv/deploy/stacks/garmin run --rm fetcher` on the Pi, and enter the login when asked. The token is stored in `/srv/data/garmin`.
 
 **Log in to Amazon** (air quality monitor; on a new Pi without a backup, or when the login was revoked): run this on your computer, enter the account's email and open http://localhost:8099. The login is stored in `/srv/data/air-quality`.
