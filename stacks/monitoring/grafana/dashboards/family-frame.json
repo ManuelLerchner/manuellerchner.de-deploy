@@ -312,7 +312,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({service_name=\"family-frame\"} |~ \"login_rejected|phone_rejected\" | json | event=~\"login_rejected|phone_rejected\" [24h])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"family-frame\"} |= \"login_rejected\" | json | event=\"login_rejected\" [24h])) or vector(0)",
           "queryType": "instant"
         }
       ],
@@ -351,106 +351,13 @@
       }
     },
     {
-      "id": 7,
-      "type": "timeseries",
-      "title": "Positions per phone, per hour",
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (phone) (count_over_time({service_name=\"family-frame\"} |= \"position_stored\" | json | event=\"position_stored\" [1h]))",
-          "legendFormat": "{{phone}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 60,
-            "stacking": {
-              "mode": "normal"
-            }
-          }
-        }
-      },
-      "options": {}
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Battery of the phones",
-      "gridPos": {
-        "x": 12,
-        "y": 4,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max by (phone) (last_over_time({service_name=\"family-frame\"} |= \"position_stored\" | json | event=\"position_stored\" | battery!=\"\" | unwrap battery | __error__=\"\" [3h]))",
-          "legendFormat": "{{phone}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100
-        }
-      },
-      "options": {}
-    },
-    {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Accuracy of the positions",
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 8,
-        "h": 8
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "quantile_over_time(0.5, {service_name=\"family-frame\"} |= \"position_stored\" | json | event=\"position_stored\" | accuracy!=\"\" | unwrap accuracy | __error__=\"\" [1h]) by (phone)",
-          "legendFormat": "{{phone}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "lengthm"
-        }
-      },
-      "options": {},
-      "description": "Typical distance between the reported and the real position"
-    },
-    {
       "id": 10,
       "type": "timeseries",
       "title": "New files, per hour",
       "gridPos": {
-        "x": 8,
-        "y": 12,
-        "w": 8,
+        "x": 0,
+        "y": 4,
+        "w": 12,
         "h": 8
       },
       "datasource": {
@@ -482,9 +389,9 @@
       "type": "timeseries",
       "title": "Wrong passwords, per hour",
       "gridPos": {
-        "x": 16,
-        "y": 12,
-        "w": 8,
+        "x": 12,
+        "y": 4,
+        "w": 12,
         "h": 8
       },
       "datasource": {
@@ -494,7 +401,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (event) (count_over_time({service_name=\"family-frame\"} |~ \"login_rejected|phone_rejected\" | json | event=~\"login_rejected|phone_rejected\" [1h]))",
+          "expr": "sum by (event) (count_over_time({service_name=\"family-frame\"} |= \"login_rejected\" | json | event=\"login_rejected\" [1h]))",
           "legendFormat": "{{event}}"
         }
       ],
@@ -514,7 +421,7 @@
       "title": "Time to import a file",
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -543,7 +450,7 @@
       "title": "Memory",
       "gridPos": {
         "x": 8,
-        "y": 20,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -573,7 +480,7 @@
       "title": "CPU",
       "gridPos": {
         "x": 16,
-        "y": 20,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -602,7 +509,7 @@
       "title": "Problems",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 20,
         "w": 24,
         "h": 8
       },
@@ -613,7 +520,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=\"family-frame\"} | json | level=~\"warn|error\" | line_format \"{{.event}} {{.phone}} {{.kind}} {{.name}} {{.status}} {{.reason}}\""
+          "expr": "{service_name=\"family-frame\"} | json | level=~\"warn|error\" | line_format \"{{.event}} {{.kind}} {{.name}} {{.status}} {{.reason}}\""
         }
       ],
       "fieldConfig": {
@@ -630,7 +537,7 @@
       "title": "Logs",
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 28,
         "w": 24,
         "h": 12
       },
