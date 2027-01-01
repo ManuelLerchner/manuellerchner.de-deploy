@@ -48,7 +48,8 @@ pull_images() {
 
 update_stack() {
   # Compose does not notice changes inside mounted files, only a changed label.
-  CONFIG_VERSION="$(git rev-parse "HEAD:${1%/}")"
+  # Grafana reloads dashboards by itself, so they need no restart.
+  CONFIG_VERSION="$(git ls-tree -r HEAD "$1" | grep -v '/grafana/dashboards/' | git hash-object --stdin)"
   export CONFIG_VERSION
   pull_images "$1" &&
     docker compose --project-directory "$1" up --detach --remove-orphans
