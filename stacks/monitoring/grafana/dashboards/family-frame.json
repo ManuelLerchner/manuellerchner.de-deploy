@@ -34,7 +34,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -95,9 +95,9 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Photos and videos",
+      "title": "Files in Drive",
       "gridPos": {
-        "x": 4,
+        "x": 3,
         "y": 0,
         "w": 4,
         "h": 4
@@ -138,14 +138,62 @@
           ]
         }
       },
-      "description": "In the shared Drive folder, including icons"
+      "description": "Photos and videos in the shared folder"
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Ready on the Pi",
+      "gridPos": {
+        "x": 7,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(last_over_time({service_name=\"family-frame\"} |= \"sync_finished\" | json | event=\"sync_finished\" | unwrap cached | __error__=\"\" [1h]))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "description": "Converted and ready to show. Lower than in Drive during an import, or above the limit of 5000."
     },
     {
       "id": 3,
       "type": "stat",
       "title": "Syncs, last hour",
       "gridPos": {
-        "x": 8,
+        "x": 11,
         "y": 0,
         "w": 4,
         "h": 4
@@ -197,9 +245,9 @@
       "type": "stat",
       "title": "Failed syncs, 24 h",
       "gridPos": {
-        "x": 12,
+        "x": 15,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -248,9 +296,9 @@
       "type": "stat",
       "title": "Unreadable files",
       "gridPos": {
-        "x": 16,
+        "x": 18,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -300,9 +348,9 @@
       "type": "stat",
       "title": "Wrong passwords, 24 h",
       "gridPos": {
-        "x": 20,
+        "x": 21,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
