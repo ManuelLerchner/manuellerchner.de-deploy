@@ -245,6 +245,22 @@ groups:
           - refId: threshold
             datasourceUid: __expr__
             model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: family-frame-sync-missing
+        title: Family Frame gets no new photos
+        condition: threshold
+        for: 10m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "No sync with Google Drive has succeeded for 6 hours. Is the folder still shared with the service account? Logs: docker logs apps-family-frame-1."
+        data:
+          - refId: value
+            datasourceUid: loki
+            relativeTimeRange: {from: 900, to: 0}
+            model: {queryType: instant, refId: value, instant: true, expr: "sum(count_over_time({service_name=\"family-frame\"} |= \"sync_finished\" [6h])) or vector(0)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: lt, params: [1]}}]}
       - uid: air-quality-missing
         title: No air quality data
         condition: threshold
