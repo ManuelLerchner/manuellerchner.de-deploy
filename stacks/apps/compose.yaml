@@ -106,7 +106,7 @@ services:
     cpus: 2
     volumes:
       - ${SECRETS_DIR:?set by update.sh}/family-frame.env:/app/.env:ro
-      - /srv/data/family-frame:/storage # cached photos and the last 24 hours of positions
+      - /srv/data/family-frame:/storage # cached photos
 
   dyndns:
     <<: *app
