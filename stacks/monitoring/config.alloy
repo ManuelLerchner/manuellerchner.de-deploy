@@ -144,6 +144,11 @@ prometheus.exporter.blackbox "sites" {
     module  = "http_2xx"
   }
   target {
+    name    = "family-frame"
+    address = "http://family-frame:3000"
+    module  = "http_2xx"
+  }
+  target {
     name    = "panic"
     address = "http://panic:8080"
     module  = "http_2xx"
@@ -236,6 +241,11 @@ prometheus.exporter.blackbox "public" {
   target {
     name    = "restaurantapp"
     address = "https://restaurantapp.manuellerchner.de"
+    module  = "http_2xx"
+  }
+  target {
+    name    = "family-frame"
+    address = "https://frame.manuellerchner.de"
     module  = "http_2xx"
   }
   target {

@@ -125,6 +125,14 @@ panic.manuellerchner.de {
 	reverse_proxy localhost:18080
 }
 
+frame.manuellerchner.de {
+	import access_log
+	reverse_proxy localhost:8012 {
+		# It limits wrong passwords per visitor, so it must not see Cloudflare's address.
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
 # Pi-hole's admin page, only from the local network
 http://pi.hole {
 	@lan remote_ip private_ranges

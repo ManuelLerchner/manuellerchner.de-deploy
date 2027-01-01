@@ -57,7 +57,7 @@ Copy the age private key to `~/.config/sops/age/keys.txt` (mode 600), then:
 
 ```bash
 sudo install -d -o pi -g pi /srv/deploy /srv/data /srv/data/restaurantapp /srv/data/garmin
-sudo install -d -o pi -g pi -m 700 /srv/secrets /srv/data/air-quality
+sudo install -d -o pi -g pi -m 700 /srv/secrets /srv/data/air-quality /srv/data/family-frame
 git clone https://github.com/ManuelLerchner/manuellerchner.de-deploy.git /srv/deploy
 
 sudo ln -sf /srv/deploy/Caddyfile /etc/caddy/Caddyfile
