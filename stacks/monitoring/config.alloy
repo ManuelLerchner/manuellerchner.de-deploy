@@ -58,6 +58,9 @@ prometheus.exporter.unix "host" {
   sysfs_path  = "/host/sys"
   rootfs_path = "/host/root"
 
+  // Nothing shows these, and they took a fifth of Alloy's CPU time.
+  disable_collectors = ["netclass", "processes"]
+
   textfile {
     directory = "/host/root/srv/data/metrics" // written by update.sh and backup.sh
   }
