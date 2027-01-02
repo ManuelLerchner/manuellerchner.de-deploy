@@ -701,7 +701,7 @@
     {
       "id": 17,
       "type": "timeseries",
-      "title": "Door emails sent, per hour",
+      "title": "Door, per hour",
       "gridPos": {
         "x": 12,
         "y": 45,
@@ -716,7 +716,12 @@
         {
           "refId": "A",
           "expr": "sum(count_over_time({service_name=\"pi-controller\"} |= \"just opened\" [1h])) or vector(0)",
-          "legendFormat": "emails"
+          "legendFormat": "emails sent"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(count_over_time({service_name=\"pi-controller\"} |~ \"Login attempt for .* failed|Door request blocked: Try again\" [1h])) or vector(0)",
+          "legendFormat": "failed"
         }
       ],
       "fieldConfig": {
@@ -743,6 +748,11 @@
           "refId": "A",
           "expr": "sum(count_over_time({service_name=\"ssh.service\"} |= \"Accepted\" [1h])) or vector(0)",
           "legendFormat": "logins"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(count_over_time({service_name=\"ssh.service\"} |~ \"Failed password|(closed|reset) by (invalid|authenticating) user\" [1h])) or vector(0)",
+          "legendFormat": "failed"
         }
       ],
       "fieldConfig": {

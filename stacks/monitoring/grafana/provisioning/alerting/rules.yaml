@@ -117,6 +117,71 @@ groups:
           - refId: threshold
             datasourceUid: __expr__
             model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      # The app blocks a visitor after 3 tries, so a higher limit would miss a single person.
+      - uid: door-guessing
+        title: Somebody is guessing the door password
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "{{ $values.value.Value }} failed or blocked door logins in 15 minutes. See the pi-controller logs."
+        data:
+          - refId: value
+            datasourceUid: loki
+            relativeTimeRange: {from: 900, to: 0}
+            model: {queryType: instant, refId: value, instant: true, expr: "sum(count_over_time({service_name=\"pi-controller\"} |~ \"Login attempt for .* failed|Door request blocked: Try again\" [15m])) or vector(0)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [2]}}]}
+      - uid: door-database
+        title: Door login is broken
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "pi-controller cannot reach its user database, so nobody can open the door with it"
+        data:
+          - refId: value
+            datasourceUid: loki
+            relativeTimeRange: {from: 900, to: 0}
+            model: {queryType: instant, refId: value, instant: true, expr: "sum(count_over_time({service_name=\"pi-controller\"} |~ \"Mongoose Connection Error|Door request blocked: Error\" [15m])) or vector(0)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [0]}}]}
+      - uid: ssh-guessing
+        title: Somebody is guessing SSH logins
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "{{ $values.value.Value }} failed SSH logins in 15 minutes. See the ssh.service logs."
+        data:
+          - refId: value
+            datasourceUid: loki
+            relativeTimeRange: {from: 900, to: 0}
+            model: {queryType: instant, refId: value, instant: true, expr: "sum(count_over_time({service_name=\"ssh.service\"} |~ \"Failed password|(closed|reset) by (invalid|authenticating) user\" [15m])) or vector(0)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: gt, params: [4]}}]}
+      - uid: no-logs
+        title: No logs arrive
+        condition: threshold
+        for: 5m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "Loki got no system logs for 15 minutes, so the alerts that read logs are blind. Check monitoring-alloy-1 and monitoring-loki-1."
+        data:
+          - refId: value
+            datasourceUid: loki
+            relativeTimeRange: {from: 900, to: 0}
+            model: {queryType: instant, refId: value, instant: true, expr: "sum(count_over_time({project=\"host\"} [15m])) or vector(0)"}
+          - refId: threshold
+            datasourceUid: __expr__
+            model: {refId: threshold, type: threshold, expression: value, conditions: [{evaluator: {type: lt, params: [1]}}]}
       - uid: disk-filling
         title: Disk full within 3 days
         condition: threshold
