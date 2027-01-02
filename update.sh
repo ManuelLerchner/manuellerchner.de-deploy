@@ -61,10 +61,11 @@ update_stack() {
 write_image_metrics() {
   dir=/srv/data/metrics
   mkdir -p "$dir"
-  docker ps --format '{{.Image}}' | sort -u |
-    xargs docker image inspect --format '{{if .RepoTags}}{{index .RepoTags 0}} {{.Created}} {{with .Config.Labels}}{{index . "org.opencontainers.image.revision"}} {{index . "org.opencontainers.image.source"}}{{end}}{{end}}' |
+  docker ps --quiet | xargs docker inspect --format '{{.Config.Image}}' | sort -u |
+    xargs docker image inspect --format '{{if .RepoTags}}{{index .RepoTags 0}}{{else}}{{index .RepoDigests 0}}{{end}} {{.Created}} {{with .Config.Labels}}{{index . "org.opencontainers.image.revision"}} {{index . "org.opencontainers.image.source"}}{{end}}' |
     while read -r image created commit repo; do
       [ -n "$created" ] || continue
+      image="${image%@*}" # an image pinned by digest has no tag here
       echo "image_created_timestamp_seconds{image=\"$image\"} $(date -d "$created" +%s)"
       case "$image" in ghcr.io/manuellerchner/*) ;; *) continue ;; esac
       [ -n "$repo" ] || continue
