@@ -64,6 +64,7 @@ services:
       GF_SERVER_ROOT_URL: https://grafana.manuellerchner.de
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_LOG_LEVEL: warn # info logs every query of every dashboard and alert
       GF_PLUGINS_PREINSTALL: marcusolsson-hourly-heatmap-panel # for the Garmin dashboard
     env_file: ["${SECRETS_DIR:?set by update.sh}/grafana.env"]
     volumes:
